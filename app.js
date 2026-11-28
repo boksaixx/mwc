@@ -673,8 +673,8 @@
 
   /* ================= 현장 카드 ================= */
   var CARD_GROUPS = [
-    ["못 알아들었을 때", ["survive-1", "survive-0", "survive-4", "survive-5", "survive-6", "survive-3"]],
-    ["부사장님 의전", ["vp-0", "vp-3", "vp-4", "vp-8", "vp-9", "vp-11", "relay-2"]],
+    ["못 알아들었을 때", ["survive-1", "survive-0", "survive-4", "survive-5", "survive-6", "survive-3", "phone-3"]],
+    ["부사장님 의전", ["vp-0", "vp-3", "vp-4", "vp-8", "vp-9", "vp-11", "vp-25", "visit-0", "visit-1", "relay-2"]],
     ["부스", ["booth-0", "booth-6", "booth-11", "booth-14", "booth-15", "ops-7"]],
     ["이동", ["move-0", "move-1", "move-2", "move-5"]],
     ["긴급", ["emergency-0", "emergency-3", "emergency-5", "emergency-6", "emergency-1", "emergency-8"]]
