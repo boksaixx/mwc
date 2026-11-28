@@ -18,8 +18,44 @@
   --radius: 20px;
   color-scheme: light;
 }
+/* 화면 색: 설정에서 고르면 <html data-theme="..."> 로 바뀌어요 */
+:root[data-theme="warm"] {
+  --bg: #f5efe6;
+  --card: #fffcf7;
+  --fg: #2b2620;
+  --sub: #7a6e62;
+  --faint: #bdb2a5;
+  --line: #ebe2d5;
+  --accent-soft: #e9efff;
+}
+:root[data-theme="sky"] {
+  --bg: #e9f1fc;
+  --card: #ffffff;
+  --fg: #172033;
+  --sub: #5f6f86;
+  --faint: #a9b6c8;
+  --line: #dbe5f3;
+  --accent-soft: #dfe9ff;
+}
+:root[data-theme="dark"] {
+  --bg: #101012;
+  --card: #1c1c20;
+  --fg: #f2f4f6;
+  --sub: #9aa3ad;
+  --faint: #5b626b;
+  --line: #2c2c32;
+  --accent: #5b8cff;
+  --accent-soft: #1d2a4a;
+  --good: #2fc488;
+  --good-soft: #15322a;
+  --warn: #ffa94d;
+  --warn-soft: #3a2a14;
+  --bad: #ff6b6f;
+  --bad-soft: #3d1c1e;
+  color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root[data-theme="auto"] {
     --bg: #101012;
     --card: #1c1c20;
     --fg: #f2f4f6;
@@ -340,3 +376,9 @@ input, select { font: inherit; color: inherit; }
   .cloze { font-size: 20px; }
   .stepdots i { width: 14px; }
 }
+
+/* 화면 색 고르기 */
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.theme { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); font-size: 14px; font-weight: 600; }
+.theme.on { border-color: var(--accent); color: var(--accent); }
+.theme .sw { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }

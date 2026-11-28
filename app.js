@@ -456,13 +456,13 @@
   function viewLock() {
     var dots = ""; for (var i = 0; i < 4; i++) dots += '<i class="' + (i < pinBuf.length ? "on" : "") + '"></i>';
     var keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
-    return '<div class="lock"><div><p class="hero-title">비밀번호를 입력하세요</p><p class="hero-sub">MWC 필수 영어</p></div><div class="dots" id="dots">' + dots + '</div><div class="pad">' +
+    return '<div class="lock"><div><p class="hero-title">비밀번호를 입력하세요</p><p class="hero-sub">MWC 필수 영어</p><p class="small muted" style="margin:8px 0 0">처음 여는 기기에서는 꼭 비밀번호를 물어요. 한 번 풀면 이 기기에서는 30일 동안 다시 묻지 않아요.</p></div><div class="dots" id="dots">' + dots + '</div><div class="pad">' +
       keys.map(function (k) { return k ? '<button data-act="pin" data-k="' + k + '" aria-label="' + (k === "⌫" ? "지우기" : k) + '">' + k + "</button>" : "<span></span>"; }).join("") + "</div></div>";
   }
   function pressPin(k) {
     if (k === "⌫") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
     if (pinBuf.length === 4) {
-      if (pinOk(pinBuf)) { try { localStorage.setItem("mwc-unlocked", "1"); } catch (e) {} pinBuf = ""; unlocked = true; log("접속", "", "잠금 해제"); render(); return; }
+      if (pinOk(pinBuf)) { try { localStorage.setItem("mwc-unlocked", String(Date.now())); } catch (e) {} pinBuf = ""; unlocked = true; log("접속", "", "잠금 해제"); render(); return; }
       render(); var d = document.getElementById("dots"); if (d) d.classList.add("shake"); pinBuf = ""; setTimeout(render, 400); return;
     }
     render();
@@ -728,11 +728,22 @@
   }
 
   /* ================= 설정 ================= */
+  /* ================= 화면 색 ================= */
+  var THEMES = [["light", "밝게", "#f2f4f6"], ["warm", "따뜻하게", "#f5efe6"], ["sky", "하늘색", "#e9f1fc"], ["dark", "어둡게", "#101012"], ["auto", "기기 설정 따라", "linear-gradient(135deg,#f2f4f6 50%,#101012 50%)"]];
+  function curTheme() { try { return localStorage.getItem("mwc-theme") || "light"; } catch (e) { return "light"; } }
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    try { localStorage.setItem("mwc-theme", t); } catch (e) {}
+    var m = document.getElementById("theme-color");
+    if (m) m.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#f2f4f6");
+  }
   function viewSettings() {
     var st = S.settings;
     var en = voices.filter(function (v) { return /^en/i.test(v.lang); }), ko = voices.filter(function (v) { return /^ko/i.test(v.lang); });
     function opts(list, cur) { return '<option value="">자동 선택</option>' + list.map(function (v) { return '<option' + (v.name === cur ? " selected" : "") + ' value="' + esc(v.name) + '">' + esc(v.name + " (" + v.lang + ")") + "</option>"; }).join(""); }
+    var th = curTheme();
     return top("설정") +
+      '<div class="card btns"><h2>화면 색</h2><div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (th === t[0] ? " on" : "") + '" data-act="theme" data-v="' + t[0] + '"><span class="sw" style="background:' + t[2] + '"></span>' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="card btns"><h2>공부 분량</h2><div class="field"><label for="s-new">하루 새 문장 수</label><select id="s-new">' + [5, 8, 12, 15, 20, 30].map(function (n) { return "<option" + (n === st.newPerDay ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
       '<div class="card"><h2>문장에 들어가는 이름</h2><p class="small muted" style="margin:6px 0 0">부사장님: ' + esc(CFG.vpEn) + " (" + esc(CFG.vpKo) + ")<br>내 이름: " + esc(CFG.meEn) + "<br>부스: Hall " + esc(CFG.hall) + "<br>바꾸려면 Claude에게 알려 주세요. 문장과 음성이 같이 바뀌어요.</p></div>" +
@@ -756,8 +767,10 @@
   }
 
   /* ================= 라우팅 ================= */
+  /* 잠금: 처음 여는 기기는 항상 비밀번호를 물어요. 한 번 풀면 이 기기에서 30일 동안 유지, 설정의 '잠그기'로 바로 잠글 수 있어요 */
+  var UNLOCK_DAYS = 30;
   var unlocked = false;
-  try { unlocked = localStorage.getItem("mwc-unlocked") === "1"; } catch (e) {}
+  try { var ut = +localStorage.getItem("mwc-unlocked"); unlocked = ut > 1 && Date.now() - ut < UNLOCK_DAYS * 864e5; } catch (e) {}
   function route() { var h = (location.hash || "#home").slice(1).split("/"); return { name: h[0] || "home", arg: h[1] }; }
   function render() {
     if (!unlocked) { $app.innerHTML = viewLock(); return; }
@@ -845,6 +858,7 @@
         var v = (document.getElementById("s-pin").value || "").trim();
         if (!/^\d{4}$/.test(v)) { toast("숫자 4자리를 입력해 주세요"); break; }
         S.settings.pinHash = hashPin(v); save(); toast("비밀번호를 바꿨어요"); render(); break;
+      case "theme": applyTheme(b.dataset.v); render(); break;
       case "savesettings": readSettings(); toast("저장했어요"); go("home"); break;
       case "lock": try { localStorage.removeItem("mwc-unlocked"); } catch (e2) {} unlocked = false; listenPause(); render(); break;
       case "reset":
@@ -855,6 +869,7 @@
   });
 
   /* ================= 시작 ================= */
+  applyTheme(curTheme());
   if (unlocked) log("접속", "", "앱 열기");
   render();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
