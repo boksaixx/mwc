@@ -486,6 +486,7 @@
     return '<div class="home"><section class="col">' +
       '<div><p class="eyebrow">' + (days > 0 ? "MWC D-" + days : days === 0 ? "오늘 MWC 개막" : "MWC 현장") + (sk ? ' · <span class="fire">🔥 ' + sk + "일 연속</span>" : "") + '</p>' +
       '<p class="hero-title">' + esc(CFG.meEn) + "님, " + CHEERS[dayNum() % CHEERS.length] + "</p></div>" +
+      installCard(false) +
       '<div class="card goals"><h2>오늘의 목표</h2>' + goals + "</div>" +
       '<button class="card stage" data-go="plan"><span class="stage-top"><span class="pill">' + (st.idx + 1) + "/" + DATA.plan.length + "단계</span><b>" + esc(st.title) + '</b><span class="chev">›</span></span>' +
       '<span class="muted small">' + esc(st.goal) + (st.idx < DATA.plan.length - 1 ? " · " + mmdd(st.until) + "까지" : "") + "</span></button>" +
@@ -728,6 +729,27 @@
   }
 
   /* ================= 설정 ================= */
+  /* ================= 앱 설치 ================= */
+  var installEvt = null;
+  function isStandalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; if (unlocked && (route().name === "home" || route().name === "settings")) render(); });
+  window.addEventListener("appinstalled", function () { installEvt = null; log("앱 설치", "", "설치 완료"); toast("설치했어요. 홈 화면의 MWC 영어 아이콘으로 여세요"); render(); });
+  function installHelp() {
+    var ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua)) return "Safari 아래쪽 공유 버튼(□↑) → '홈 화면에 추가'를 누르세요.";
+    if (/SamsungBrowser/.test(ua)) return "삼성 인터넷 아래쪽 메뉴(≡) → '현재 페이지 추가' → '홈 화면'을 누르세요.";
+    if (/Android/.test(ua)) return "크롬 오른쪽 위 ⋮ → '앱 설치' 또는 '홈 화면에 추가'를 누르세요.";
+    return "크롬·엣지 주소창 오른쪽의 설치 아이콘(⊕)을 누르거나, 메뉴 → '앱 설치'를 누르세요.";
+  }
+  function installCard(inSettings) {
+    if (isStandalone()) return inSettings ? '<div class="card"><h2>앱 설치</h2><p class="small muted" style="margin:6px 0 0">이미 앱으로 쓰고 있어요.</p></div>' : "";
+    var hidden = false; try { hidden = localStorage.getItem("mwc-install-hide") === "1"; } catch (e) {}
+    if (!inSettings && hidden) return "";
+    return '<div class="card btns install"><div class="install-top"><img src="icon-192.png" alt="" width="48" height="48"><div><h2>앱으로 설치하기</h2><p class="small muted" style="margin:2px 0 0">홈 화면 아이콘 하나로 바로 열리고, 전시장 와이파이가 약해도 열려요.</p></div></div>' +
+      (installEvt ? '<button class="btn" data-act="install">설치하기</button>' : '<p class="small" style="margin:0">' + esc(installHelp()) + "</p>") +
+      (inSettings ? "" : '<button class="btn gray" data-act="installhide">나중에</button>') + "</div>";
+  }
+
   /* ================= 화면 색 ================= */
   var THEMES = [["light", "밝게", "#f2f4f6"], ["warm", "따뜻하게", "#f5efe6"], ["sky", "하늘색", "#e9f1fc"], ["dark", "어둡게", "#101012"], ["auto", "기기 설정 따라", "linear-gradient(135deg,#f2f4f6 50%,#101012 50%)"]];
   function curTheme() { try { return localStorage.getItem("mwc-theme") || "light"; } catch (e) { return "light"; } }
@@ -742,7 +764,7 @@
     var en = voices.filter(function (v) { return /^en/i.test(v.lang); }), ko = voices.filter(function (v) { return /^ko/i.test(v.lang); });
     function opts(list, cur) { return '<option value="">자동 선택</option>' + list.map(function (v) { return '<option' + (v.name === cur ? " selected" : "") + ' value="' + esc(v.name) + '">' + esc(v.name + " (" + v.lang + ")") + "</option>"; }).join(""); }
     var th = curTheme();
-    return top("설정") +
+    return top("설정") + installCard(true) +
       '<div class="card btns"><h2>화면 색</h2><div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (th === t[0] ? " on" : "") + '" data-act="theme" data-v="' + t[0] + '"><span class="sw" style="background:' + t[2] + '"></span>' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="card btns"><h2>공부 분량</h2><div class="field"><label for="s-new">하루 새 문장 수</label><select id="s-new">' + [5, 8, 12, 15, 20, 30].map(function (n) { return "<option" + (n === st.newPerDay ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
@@ -859,6 +881,12 @@
         if (!/^\d{4}$/.test(v)) { toast("숫자 4자리를 입력해 주세요"); break; }
         S.settings.pinHash = hashPin(v); save(); toast("비밀번호를 바꿨어요"); render(); break;
       case "theme": applyTheme(b.dataset.v); render(); break;
+      case "install":
+        if (!installEvt) { toast(installHelp()); break; }
+        installEvt.prompt();
+        installEvt.userChoice.then(function (r) { if (r.outcome === "accepted") installEvt = null; render(); });
+        break;
+      case "installhide": try { localStorage.setItem("mwc-install-hide", "1"); } catch (e3) {} toast("설정 화면에서 언제든 설치할 수 있어요"); render(); break;
       case "savesettings": readSettings(); toast("저장했어요"); go("home"); break;
       case "lock": try { localStorage.removeItem("mwc-unlocked"); } catch (e2) {} unlocked = false; listenPause(); render(); break;
       case "reset":

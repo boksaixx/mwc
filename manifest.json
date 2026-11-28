@@ -1,13 +1,31 @@
 {
+  "id": "./",
   "name": "MWC 필수 영어",
   "short_name": "MWC 영어",
+  "description": "MWC 부스 운영·의전·VIP 응대 필수 영어. 틀어놓고 듣기, 집중 암기, 현장 카드.",
+  "lang": "ko",
+  "dir": "ltr",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f2f4f6",
-  "theme_color": "#2f6df6",
+  "theme_color": "#f2f4f6",
+  "categories": ["education", "business"],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "평소에 틀어두기", "short_name": "틀어두기", "url": "./#listen/mix", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "현장 카드", "short_name": "현장 카드", "url": "./#cards", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "오늘 복습", "short_name": "복습", "url": "./#review", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "screenshot-home.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "오늘의 목표와 필수 문장 진도" },
+    { "src": "screenshot-listen.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "평소에 틀어두기" }
   ]
 }
