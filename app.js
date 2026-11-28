@@ -26,12 +26,12 @@
   function eventDate() { return S.settings.eventDate || CFG.eventDate; }
 
   /* ================= 문장 ================= */
-  var ALL = [], BY_ID = {}, CAT = {};
+  var ALL = [], BY_ID = {}, CAT = {}, RAW_ID = {};
   DATA.categories.forEach(function (c, ci) {
     CAT[c.id] = c;
     c.phrases.forEach(function (p, i) {
       var o = { id: c.id + "-" + i, cat: c.id, catName: c.name, en: C.fill(p[0], CFG), ko: C.fill(p[1], CFG), pr: C.fill(p[2], CFG), pri: p[3] || 2, note: C.fill(p[4] || "", CFG), order: ci * 100 + i };
-      ALL.push(o); BY_ID[o.id] = o;
+      ALL.push(o); BY_ID[o.id] = o; RAW_ID[p[0]] = o.id;
     });
   });
   var DLG = DATA.dialogues.map(function (d) {
@@ -672,18 +672,21 @@
   }
 
   /* ================= 현장 카드 ================= */
+  /* 원문(자리표시자 포함) 영어로 지정 → 문장 순서가 바뀌어도 안 깨져요 */
   var CARD_GROUPS = [
-    ["못 알아들었을 때", ["survive-1", "survive-0", "survive-4", "survive-5", "survive-6", "survive-3", "phone-3"]],
-    ["부사장님 의전", ["vp-0", "vp-3", "vp-4", "vp-8", "vp-9", "vp-11", "vp-25", "visit-0", "visit-1", "relay-2"]],
-    ["부스", ["booth-0", "booth-6", "booth-11", "booth-14", "booth-15", "ops-7"]],
-    ["이동", ["move-0", "move-1", "move-2", "move-5"]],
-    ["긴급", ["emergency-0", "emergency-3", "emergency-5", "emergency-6", "emergency-1", "emergency-8"]]
+    ["못 알아들었을 때", ["Could you speak a little more slowly, please?", "Sorry, could you say that again?", "Could you type it on my phone?", "Let me get a colleague who can help you.", "I'm not the right person for that, but let me find someone who is.", "Just to confirm, three o'clock, right?", "Could you send that by text message? It's easier for me."]],
+    ["VIP 모시기", ["Welcome, Mr. Lopez. I'm {ME} from LG U+. I'll be looking after you today.", "Let me take you to our meeting room.", "Would you like coffee or tea?", "{VP} will be with you shortly.", "Mr. Lopez, this is {VP}, our Executive Vice President.", "In the meantime, may I show you around our booth?", "Let me walk you out."]],
+    ["부사장님 의전", ["Let me introduce {VP}, our Executive Vice President and head of our B2B business.", "Sorry to keep you waiting. {VP} is running a few minutes late.", "{VP} will speak in Korean, and our interpreter will translate.", "I'm sorry to interrupt, but we need to wrap up in five minutes.", "I'm afraid we have to leave for our next meeting.", "I'm very sorry, but {VP}'s schedule has changed.", "We're stuck in traffic. We'll be about ten minutes late.", "Hello, we're from LG U+. We have a meeting at ten with Ms. Garcia.", "Let me call our interpreter."]],
+    ["부스", ["Hi, welcome to LG U+!", "Let me check. Please wait here for a moment.", "One of our specialists will walk you through it.", "May I scan your badge?", "Could you leave your business card? We'll follow up with you.", "I'm sorry, I can't comment on that.", "The screen isn't working. Could you take a look?"]],
+    ["이동", ["To Fira Gran Via, please.", "Please take me to this address.", "How long will it take?", "Where's the nearest restroom?"]],
+    ["긴급", ["Please help me.", "My wallet was stolen.", "I need a doctor.", "Please call an ambulance.", "I lost my badge.", "{VP} isn't feeling well. Is there a doctor nearby?"]]
   ];
+
   function viewCards() {
     return top("현장 카드") + '<p class="muted" style="margin:0">누르면 큰 글씨와 소리가 함께 나와요. 휴대폰을 상대에게 보여주세요.</p>' +
       CARD_GROUPS.map(function (g) {
-        return '<div class="cgroup"><h2>' + esc(g[0]) + '</h2><div class="cgrid">' + g[1].map(function (id) {
-          var p = BY_ID[id]; if (!p) return "";
+        return '<div class="cgroup"><h2>' + esc(g[0]) + '</h2><div class="cgrid">' + g[1].map(function (raw) {
+          var id = RAW_ID[raw], p = BY_ID[id]; if (!p) return "";
           return '<button class="ccard" data-act="showone" data-id="' + id + '"><b>' + esc(p.en) + "</b><span>" + esc(p.ko) + "</span></button>";
         }).join("") + "</div></div>";
       }).join("");
