@@ -387,3 +387,25 @@ input, select { font: inherit; color: inherit; }
 .install-top { display: flex; gap: 14px; align-items: center; }
 .install-top img { border-radius: 12px; flex: none; }
 .install-top h2 { margin: 0; }
+
+/* 사용법 */
+.guide { min-height: 70vh; display: flex; flex-direction: column; gap: 16px; }
+.g-top { display: flex; justify-content: space-between; align-items: center; }
+.g-skip { color: var(--sub); font-size: 15px; padding: 10px 4px; }
+.g-body { background: var(--card); border-radius: var(--radius); padding: 28px 22px; display: flex; flex-direction: column; gap: 12px; }
+.g-body p { margin: 0; }
+.g-ic { font-size: 52px; line-height: 1; margin: 0; }
+.g-title { font-size: 26px; line-height: 1.3; margin: 0; letter-spacing: -0.02em; }
+.g-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.g-demo { display: grid; gap: 8px; }
+.g-demo.three { grid-template-columns: repeat(3, 1fr); }
+.g-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 12px 6px; border-radius: 14px; background: var(--bg); text-align: center; }
+.g-btn small { font-size: 12px; color: var(--sub); }
+.g-btn.bad { background: var(--bad-soft); color: var(--bad); }
+.g-btn.mid { background: var(--warn-soft); color: var(--warn); }
+.g-btn.ok { background: var(--good-soft); color: var(--good); }
+.g-demo.card .g-btn { padding: 18px 14px; font-size: 18px; border: 2px solid var(--line); background: var(--card); }
+.g-dots { margin-top: 4px; }
+.g-dots i { width: 8px; height: 8px; }
+.g-dots i.on { width: 22px; border-radius: 4px; }
+@media (min-width: 700px) { .g-body { padding: 36px 40px; } .g-title { font-size: 30px; } }

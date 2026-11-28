@@ -502,7 +502,8 @@
       menuRow("patterns", "≡", "핵심 패턴", "패턴 하나로 문장 여러 개를 외워요") +
       menuRow("drill", "◎", "집중 암기", weak ? "못 외운 문장 " + weak + "개" : "끊어 외우기, 빈칸 채우기") +
       menuRow("starred", "☆", "즐겨찾기", Object.keys(S.stars).length + "개") +
-      menuRow("settings", "⚙", "설정", "비밀번호, 구글 시트, 하루 분량") +
+      menuRow("settings", "⚙", "설정", "화면 색, 비밀번호, 앱 설치, 하루 분량") +
+      menuRow("guide", "?", "사용법", "처음이라면 1분만 보세요") +
       "</div></div>";
   }
   function goalRow(done, t, s, h, btn) {
@@ -729,6 +730,55 @@
   }
 
   /* ================= 설정 ================= */
+  /* ================= 사용법 (처음 한 번 자동으로, 이후 홈·설정에서 다시 보기) ================= */
+  var GUIDE_I = 0;
+  function guideSeen() { try { return localStorage.getItem("mwc-guide") === "1"; } catch (e) { return true; } }
+  function guideDone() { try { localStorage.setItem("mwc-guide", "1"); } catch (e) {} }
+  function gBtn(cls, t, s) { return '<span class="g-btn ' + cls + '"><b>' + t + "</b>" + (s ? "<small>" + s + "</small>" : "") + "</span>"; }
+  function guideSteps() {
+    var must = ALL.filter(function (p) { return p.pri === 1; }).length;
+    return [
+      { ic: "👋", t: esc(CFG.meEn) + "님, 반가워요", b: "<p>이 앱 하나로 MWC 영어를 준비해요. 하루 30분, 딱 세 가지만 하면 돼요.</p>" +
+        '<ol class="g-list"><li><b>오늘 복습</b> 10~15분</li><li><b>틀어놓고 듣기</b> 15분 이상 (출퇴근, 운전, 잠들기 전)</li><li><b>못 외운 문장 집중 암기</b></li></ol>' +
+        '<p class="muted">홈 화면 "오늘의 목표"에 그날 할 일이 자동으로 나와요. MWC까지 남은 날에 맞춰 분량을 정해 줘요.</p>' },
+      { ic: "📖", t: "오늘 복습", b: "<p>영어가 나오면 먼저 뜻을 떠올려 보고 <b>정답 보기</b>를 누르세요. 그다음 솔직하게 하나를 고르면 돼요.</p>" +
+        '<div class="g-demo three">' + gBtn("bad", "몰라요", "바로 집중 암기") + gBtn("mid", "헷갈려요", "내일 다시") + gBtn("ok", "알아요", "며칠 뒤 다시") + "</div>" +
+        '<p class="muted">"알아요"를 누른 문장은 1일, 2일, 4일, 7일, 14일 뒤에 다시 나와요. 잊어버릴 때쯤 다시 보여 줘서 오래 남아요.</p>' },
+      { ic: "🎯", t: "집중 암기", b: "<p>\"몰라요\"를 누르면 그 문장을 5단계로 외워요.</p>" +
+        '<ol class="g-list"><li>세 번 듣기</li><li>덩어리로 끊어서 순서대로 맞추기</li><li>빈칸 채우기</li><li>첫 글자만 보고 말해 보기</li><li>한국어만 보고 영어 떠올리기</li></ol>' +
+        '<p class="muted">외울 때까지 복습에 계속 다시 나와요. 기억력 걱정은 앱이 대신 해요.</p>' },
+      { ic: "🎧", t: "틀어놓고 듣기", b: "<p>화면을 꺼도 계속 들려요. 이어폰이나 차량 버튼으로 넘길 수 있어요.</p>" +
+        '<ul class="g-list"><li><b>평소에 틀어두기</b> (추천): 영업 대화를 영어로만 듣고, 바로 뜻과 함께 한 번 더</li><li><b>운전·이동</b>: 여러 나라 억양으로, 손 안 대고</li><li><b>잠잘 때</b>: 작고 느리게, 타이머로 자동 종료</li><li><b>한→영 퀴즈</b>: 뜻을 듣고 3초 안에 영어 떠올리기</li></ul>' +
+        '<p class="muted">홈 화면 맨 위 🎧 버튼 하나면 바로 시작돼요.</p>' },
+      { ic: "💬", t: "문장과 대화", b: "<p><b>상황별 문장</b> " + ALL.length + "개, <b>상황 대화</b> " + DLG.length + "개가 있어요.</p>" +
+        '<ul class="g-list"><li>★★★ 표시가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 \"필수 문장 마스터\" %가 목표예요.</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li></ul>" },
+      { ic: "📱", t: "행사 당일엔 현장 카드", b: "<p>말이 안 나오면 <b>현장 카드</b>를 누르세요. 큰 글씨로 화면에 뜨고 소리도 같이 나와요. 휴대폰을 상대에게 보여주면 돼요.</p>" +
+        '<div class="g-demo card">' + gBtn("", "Could you speak a little more slowly, please?", "조금만 천천히 말씀해 주시겠어요?") + "</div>" +
+        '<p class="muted">못 알아들었을 때, VIP 모시기, 부사장님 의전, 이동, 긴급 상황별로 모아 뒀어요.</p>' },
+      { ic: "✅", t: "준비 끝!", b: '<ul class="g-list"><li><b>앱으로 설치</b>하면 아이콘 하나로 열리고 와이파이가 약해도 돼요</li><li>화면 색, 비밀번호는 <b>설정</b>에서 바꿔요</li><li>하루 빼먹어도 괜찮아요. 다음 날 복습만 하면 그대로 이어져요</li></ul>' +
+        '<p class="muted">이 사용법은 홈 화면 맨 아래 "사용법"에서 언제든 다시 볼 수 있어요.</p>', last: true }
+    ];
+  }
+  function viewGuide() {
+    var st = guideSteps(); if (GUIDE_I >= st.length) GUIDE_I = st.length - 1;
+    var g = st[GUIDE_I], dots = st.map(function (x, i) { return '<i class="' + (i === GUIDE_I ? "on" : "") + '"></i>'; }).join("");
+    return '<div class="guide" id="guide"><div class="g-top"><span class="muted small">' + (GUIDE_I + 1) + " / " + st.length + '</span><button class="g-skip" data-act="gskip">건너뛰기</button></div>' +
+      '<div class="g-body"><p class="g-ic" aria-hidden="true">' + g.ic + '</p><h1 class="g-title">' + g.t + "</h1>" + g.b + "</div>" +
+      '<div class="dots g-dots">' + dots + "</div></div>" +
+      '<div class="dock"><div class="btns two">' +
+      (g.last ? '<button class="btn soft" data-act="gend" data-v="home">홈으로</button><button class="btn" data-act="gend" data-v="review">오늘 복습 시작</button>'
+        : (GUIDE_I ? '<button class="btn gray" data-act="gprev">이전</button>' : '<button class="btn gray" data-act="gskip">건너뛰기</button>') + '<button class="btn" data-act="gnext">다음</button>') + "</div></div>";
+  }
+  var gx = null;
+  document.addEventListener("touchstart", function (e) { gx = document.getElementById("guide") ? e.touches[0].clientX : null; }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (gx == null || !document.getElementById("guide")) return;
+    var dx = e.changedTouches[0].clientX - gx; gx = null;
+    if (Math.abs(dx) < 60) return;
+    var n = guideSteps().length;
+    GUIDE_I = Math.max(0, Math.min(n - 1, GUIDE_I + (dx < 0 ? 1 : -1))); render();
+  }, { passive: true });
+
   /* ================= 앱 설치 ================= */
   var installEvt = null;
   function isStandalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
@@ -764,7 +814,7 @@
     var en = voices.filter(function (v) { return /^en/i.test(v.lang); }), ko = voices.filter(function (v) { return /^ko/i.test(v.lang); });
     function opts(list, cur) { return '<option value="">자동 선택</option>' + list.map(function (v) { return '<option' + (v.name === cur ? " selected" : "") + ' value="' + esc(v.name) + '">' + esc(v.name + " (" + v.lang + ")") + "</option>"; }).join(""); }
     var th = curTheme();
-    return top("설정") + installCard(true) +
+    return top("설정") + installCard(true) + '<div class="card btns"><h2>사용법</h2><button class="btn soft" data-act="guide">사용법 다시 보기</button></div>' +
       '<div class="card btns"><h2>화면 색</h2><div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (th === t[0] ? " on" : "") + '" data-act="theme" data-v="' + t[0] + '"><span class="sw" style="background:' + t[2] + '"></span>' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="card btns"><h2>공부 분량</h2><div class="field"><label for="s-new">하루 새 문장 수</label><select id="s-new">' + [5, 8, 12, 15, 20, 30].map(function (n) { return "<option" + (n === st.newPerDay ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
@@ -800,8 +850,9 @@
     var v = {
       home: viewHome, plan: viewPlan, cats: viewCats, cat: function () { return viewCat(r.arg); }, starred: viewStarred, patterns: viewPatterns,
       review: viewReview, drill: function () { return viewDrill(r.arg); }, listen: function () { return viewListen(r.arg); },
-      talks: viewTalks, talk: function () { return viewTalk(r.arg); }, cards: viewCards, settings: viewSettings
+      talks: viewTalks, talk: function () { return viewTalk(r.arg); }, cards: viewCards, settings: viewSettings, guide: viewGuide
     }[r.name] || viewHome;
+    if (r.name === "home" && !guideSeen()) v = viewGuide; // 처음 한 번은 사용법부터
     $app.innerHTML = v() + (r.name !== "listen" && L.on ? '<div class="nowbar" id="nowbar">' + nowbarInner() + "</div>" : "");
   }
   var lastRoute = route().name;
@@ -881,6 +932,11 @@
         if (!/^\d{4}$/.test(v)) { toast("숫자 4자리를 입력해 주세요"); break; }
         S.settings.pinHash = hashPin(v); save(); toast("비밀번호를 바꿨어요"); render(); break;
       case "theme": applyTheme(b.dataset.v); render(); break;
+      case "gnext": GUIDE_I++; render(); window.scrollTo(0, 0); break;
+      case "gprev": GUIDE_I = Math.max(0, GUIDE_I - 1); render(); window.scrollTo(0, 0); break;
+      case "gskip": guideDone(); GUIDE_I = 0; log("사용법", "", "건너뜀"); if (route().name === "home") render(); else go("home"); break;
+      case "gend": guideDone(); GUIDE_I = 0; log("사용법", "", "끝까지 봄"); if (b.dataset.v === "home" && route().name === "home") render(); else go(b.dataset.v); break;
+      case "guide": GUIDE_I = 0; go("guide"); break;
       case "install":
         if (!installEvt) { toast(installHelp()); break; }
         installEvt.prompt();
