@@ -127,13 +127,15 @@ window.MWC_DATA = {
         ["{VP} enjoyed meeting you and hopes to see you again soon.","부사장님께서 만나서 즐거우셨고, 곧 다시 뵙기를 바라세요.","{VPP} 인조이드 미팅 유 앤 홉스 투 씨 유 어게인 쑨",2,"감사 문자 두 번째 줄"],
         ["I've attached the materials we discussed.","말씀 나눈 자료를 첨부했어요.","아이브 어태치드 더 머티리얼즈 위 디스커스트",2,"이메일용"],
         ["Please let me know if you have any questions.","궁금하신 점이 있으면 언제든 알려 주세요.","플리즈 렛 미 노우 이프 유 해브 애니 퀘스천즈",2,"이메일 마무리 문장"],
-        ["We look forward to working with you.","함께 일하게 되기를 기대합니다.","위 룩 포워드 투 워킹 위드 유",1,"이메일 끝인사 바로 앞에"]
+        ["We look forward to working with you.","함께 일하게 되기를 기대합니다.","위 룩 포워드 투 워킹 위드 유",1,"이메일 끝인사 바로 앞에"],
+        ["How do you pronounce your name?","성함을 어떻게 발음하나요?","하우 두 유 프러나운스 유어 네임?",2,"부사장님께 이름을 정확히 전달하려고. 미리 물어 두면 실수가 없어요"],
+        ["Our car will take you to your hotel.","저희 차로 호텔까지 모셔다드릴게요.","아워 카 윌 테익 유 투 유어 호텔",2]
       ]
     },
     {
       id: "vp",
       name: "부사장님 의전",
-      desc: "소개, 대기, 동선 안내, 시간 관리, 일정 변경 사과. 호칭은 config.js 에서 한 번에 바뀌어요.",
+      desc: "소개, 대기, 동선 안내, 시간 관리, 일정 변경 사과.",
       phrases: [
         ["Let me introduce {VPF}, our Executive Vice President and head of our B2B business.","{VPK}을 소개해 드릴게요. B2B 사업을 총괄하시는 부사장님이세요.","렛 미 인트로듀스 {VPFP}, 아워 이그제큐티브 바이스 프레지던트 앤 헤드 오브 아워 비투비 비즈니스",1,"의전의 첫 문장. 처음 소개할 땐 성과 이름을 다 말하고, 그다음부터는 {VP}"],
         ["{VP} is looking forward to meeting you.","부사장님께서 만나 뵙기를 기대하고 계세요.","{VPP} 이즈 루킹 포워드 투 미팅 유",1],
@@ -172,7 +174,11 @@ window.MWC_DATA = {
         ["Let me take one more, just in case.","혹시 모르니 한 장 더 찍을게요.","렛 미 테익 원 모어, 저스트 인 케이스",2,"사진은 꼭 두 장 이상 찍으세요"],
         ["It's a traditional Korean gift. We hope you like it.","한국 전통 선물이에요. 마음에 드셨으면 좋겠어요.","잇츠 어 트래디셔널 코리안 기프트. 위 홉 유 라잌 잇",2],
         ["We'll send you a summary of today's meeting.","오늘 미팅 내용을 정리해서 보내 드릴게요.","위일 센드 유 어 써머리 오브 투데이즈 미팅",2],
-        ["Could you send us the photos later?","사진은 나중에 보내 주시겠어요?","쿠쥬 센드 어스 더 포토즈 레이터?",2]
+        ["Could you send us the photos later?","사진은 나중에 보내 주시겠어요?","쿠쥬 센드 어스 더 포토즈 레이터?",2],
+        ["I'm {ME}. I'm assisting Mr. Kim today.","저는 {ME}예요. 오늘 부사장님을 모시고 있어요.","아임 {MEP}. 아임 어시스팅 미스터 킴 투데이",1,"내가 누구인지 밝힐 때. 상대 직원·비서에게"],
+        ["Mr. Kim has arrived. I'll bring him over now.","부사장님께서 도착하셨어요. 지금 모시고 갈게요.","미스터 킴 해즈 어라이브드. 아일 브링 힘 오버 나우",1],
+        ["Please wait here for a moment. I'll bring Mr. Kim.","여기서 잠시만 기다려 주세요. 부사장님 모셔 올게요.","플리즈 웨잇 히어 포 어 모먼트. 아일 브링 미스터 킴",1],
+        ["Please contact me about Mr. Kim's schedule.","부사장님 일정은 저에게 연락 주세요.","플리즈 컨택트 미 어바웃 미스터 킴즈 스케줄",1,"명함 주면서. 연락 창구를 나로 모으기"]
       ]
     },
     {
@@ -440,7 +446,14 @@ window.MWC_DATA = {
         ["Could I get a wake-up call at six?","6시에 모닝콜 해 주시겠어요?","쿠드 아이 겟 어 웨이크업 콜 앳 씩스?",2],
         ["Could you keep our luggage?","짐 좀 맡아 주시겠어요?","쿠쥬 킵 아워 러기지?",2,"체크아웃 후 짐 보관"],
         ["Could you print this for me?","이것 좀 출력해 주시겠어요?","쿠쥬 프린트 디스 포 미?",2,"호텔 프런트에서. 미팅 자료 급할 때"],
-        ["The air conditioning in the room isn't working.","방 에어컨이 안 돼요.","디 에어 컨디셔닝 인 더 룸 이즌트 워킹",2]
+        ["The air conditioning in the room isn't working.","방 에어컨이 안 돼요.","디 에어 컨디셔닝 인 더 룸 이즌트 워킹",2],
+        ["I'm here on business, for MWC.","출장으로 왔어요. MWC 때문에요.","아임 히어 온 비즈니스, 포 엠더블유씨",1,"입국 심사 대답. 질문: What's the purpose of your visit?"],
+        ["Five days. I'm staying at this hotel.","5일이요. 이 호텔에 묵어요.","파이브 데이즈. 아임 스테잉 앳 디스 호텔",1,"입국 심사 대답. 호텔 예약 화면을 같이 보여 주세요"],
+        ["We'd like to check out, please.","체크아웃할게요.","위드 라잌 투 체크 아웃, 플리즈",1],
+        ["Could I get an invoice with our company name on it?","회사 이름으로 영수증(인보이스) 주시겠어요?","쿠드 아이 겟 언 인보이스 위드 아워 컴퍼니 네임 온 잇?",2,"출장비 정산용"],
+        ["Could you book a taxi to the airport for six tomorrow morning?","내일 아침 6시에 공항 가는 택시 예약해 주시겠어요?","쿠쥬 북 어 택시 투 디 에어포트 포 씩스 투모로우 모닝?",2,"호텔 프런트에서. 귀국 전날"],
+        ["We'd like to check in for our flight to Seoul.","서울행 비행기 체크인하려고요.","위드 라잌 투 체크 인 포 아워 플라잇 투 서울",2,"공항 카운터에서 여권과 함께"],
+        ["Could we sit together?","좌석을 같이 붙여 주실 수 있나요?","쿠드 위 씻 투게더?",2]
       ]
     },
     {
@@ -465,7 +478,11 @@ window.MWC_DATA = {
         ["Please stop here.","여기서 세워 주세요.","플리즈 스탑 히어",2],
         ["Could you open the trunk, please?","트렁크 좀 열어 주시겠어요?","쿠쥬 오픈 더 트렁크, 플리즈?",2],
         ["Hi, I booked a car for seven thirty. Where are you now?","안녕하세요, 7시 반에 차를 예약했는데요. 지금 어디세요?","하이, 아이 북트 어 카 포 쎄븐 써티. 웨어 아 유 나우?",2,"예약한 차가 안 보일 때"],
-        ["Can I pay by card?","카드로 계산할 수 있나요?","캔 아이 페이 바이 카드?",2,"택시 타자마자 물어보세요"]
+        ["Can I pay by card?","카드로 계산할 수 있나요?","캔 아이 페이 바이 카드?",2,"택시 타자마자 물어보세요"],
+        ["To the airport, please. Terminal 1.","공항으로 가 주세요. 1터미널이요.","투 디 에어포트, 플리즈. 터미널 원",1,"바르셀로나 공항은 T1·T2가 있어요. 항공권에 적힌 터미널을 확인하세요"],
+        ["Excuse me, could we get through, please?","실례합니다, 좀 지나가도 될까요?","익스큐즈 미, 쿠드 위 겟 쓰루, 플리즈?",1,"붐비는 전시장에서 부사장님 모시고 이동할 때"],
+        ["Could you hold the elevator, please?","엘리베이터 좀 잡아 주시겠어요?","쿠쥬 홀드 디 엘리베이터, 플리즈?",2],
+        ["Is it within walking distance?","걸어갈 수 있는 거리예요?","이즈 잇 위딘 워킹 디스턴스?",2]
       ]
     },
     {
@@ -489,7 +506,9 @@ window.MWC_DATA = {
         ["Where is the first aid room?","응급 처치실이 어디예요?","웨어 이즈 더 퍼스트 에이드 룸?",2],
         ["Is there a pharmacy nearby?","근처에 약국 있나요?","이즈 데어 어 파머시 니어바이?",2],
         ["Where is the nearest hospital?","가장 가까운 병원이 어디예요?","웨어 이즈 더 니어리스트 하스피털?",2],
-        ["Our flight was canceled. What should we do?","비행기가 취소됐어요. 어떻게 해야 하나요?","아워 플라잇 워즈 캔슬드. 왓 슈드 위 두?",2]
+        ["Our flight was canceled. What should we do?","비행기가 취소됐어요. 어떻게 해야 하나요?","아워 플라잇 워즈 캔슬드. 왓 슈드 위 두?",2],
+        ["Our flight is delayed. We'll arrive about two hours late.","비행기가 지연됐어요. 2시간 정도 늦게 도착해요.","아워 플라잇 이즈 딜레이드. 위일 어라이브 어바웃 투 아워즈 레이트",2,"픽업 기사·호텔·미팅 상대에게 문자로"],
+        ["My phone is dead. Can I charge it here?","휴대폰 배터리가 다 됐어요. 여기서 충전할 수 있나요?","마이 폰 이즈 데드. 캔 아이 차지 잇 히어?",2]
       ]
     },
     {
@@ -531,7 +550,11 @@ window.MWC_DATA = {
         ["Can I leave this with you?","이거 맡겨도 될까요? / 드리고 가도 될까요?","캔 아이 리브 디스 위드 유?",2,"답: Of course."],
         ["How was the show today?","오늘 전시 어땠어요?","하우 워즈 더 쇼 투데이?",2,"답: Very busy, but good."],
         ["You'll need to sign for this.","이거 받으시려면 서명이 필요해요.","유일 니드 투 사인 포 디스",2,"답: Sure. Where should I sign?"],
-        ["Do you have anything for our industry?","저희 업계에 맞는 솔루션도 있어요?","두 유 해브 애니띵 포 아워 인더스트리?",2,"답: Our specialist can tell you more about it."]
+        ["Do you have anything for our industry?","저희 업계에 맞는 솔루션도 있어요?","두 유 해브 애니띵 포 아워 인더스트리?",2,"답: Our specialist can tell you more about it."],
+        ["What's the purpose of your visit?","방문 목적이 뭐예요?","왓츠 더 퍼포즈 오브 유어 비짓?",1,"입국 심사. 답: I'm here on business, for MWC."],
+        ["Where are you staying?","어디에 묵으세요?","웨어 아 유 스테잉?",1,"입국 심사·택시. 답: I'm staying at this hotel. (예약 화면 보여 주기)"],
+        ["Window or aisle?","창가요, 통로요?","윈도우 오어 아일?",2,"공항 체크인. 답: Aisle, please."],
+        ["Do you have any bags to check?","부칠 짐 있으세요?","두 유 해브 애니 백즈 투 체크?",2,"공항 체크인. 답: Yes, two bags."]
       ]
     },
     {
@@ -984,6 +1007,35 @@ window.MWC_DATA = {
         ["B","Yes. Here's our brochure. You can scan this QR code for more information.","네. 저희 브로슈어예요. 이 QR코드를 찍으시면 자세한 정보를 보실 수 있어요."],
         ["A","Thanks. Let me think about it and get back to you.","고마워요. 생각해 보고 다시 연락드릴게요."],
         ["B","Of course. Thank you for stopping by.","그럼요. 들러 주셔서 감사합니다."]
+      ]
+    },
+    {
+      id: "d36", title: "입국 심사",
+      lines: [
+        ["A","Good morning. Passport, please.","안녕하세요. 여권 주세요."],
+        ["B","Here you are.","여기 있어요."],
+        ["A","What's the purpose of your visit?","방문 목적이 뭐예요?"],
+        ["B","I'm here on business, for MWC.","출장으로 왔어요. MWC 때문에요."],
+        ["A","How long are you staying?","얼마나 계세요?"],
+        ["B","Five days. I'm staying at this hotel.","5일이요. 이 호텔에 묵어요."],
+        ["A","Okay. Enjoy your stay.","네. 즐거운 시간 보내세요."],
+        ["B","Thank you.","감사합니다."]
+      ]
+    },
+    {
+      id: "d37", title: "체크아웃하고 공항 가기",
+      lines: [
+        ["B","Good morning. We'd like to check out, please.","안녕하세요. 체크아웃할게요."],
+        ["A","Of course. How was your stay?","네. 지내시기 어떠셨어요?"],
+        ["B","It was great, thank you. Could I get an invoice with our company name on it?","아주 좋았어요, 감사합니다. 회사 이름으로 영수증 주시겠어요?"],
+        ["A","Sure. Here you are. Do you need a taxi?","네. 여기 있습니다. 택시 필요하세요?"],
+        ["B","Yes, please. To the airport. Terminal 1.","네, 부탁해요. 공항이요. 1터미널이요."],
+        ["A","Good morning. Where are you flying today?","(공항 카운터) 안녕하세요. 오늘 어디로 가세요?"],
+        ["B","We'd like to check in for our flight to Seoul.","서울행 비행기 체크인하려고요."],
+        ["A","Do you have any bags to check?","부칠 짐 있으세요?"],
+        ["B","Yes, two bags. Could we sit together?","네, 두 개요. 좌석을 같이 붙여 주실 수 있나요?"],
+        ["A","Let me see. Yes, that's fine. Window or aisle?","볼게요. 네, 가능해요. 창가요, 통로요?"],
+        ["B","Aisle, please. Thank you.","통로로 주세요. 감사합니다."]
       ]
     }
   ],
