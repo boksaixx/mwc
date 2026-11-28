@@ -1,0 +1,41 @@
+name: 음성 파일 만들기
+
+on:
+  push:
+    paths:
+      - "data.js"
+      - "config.js"
+      - "common.js"
+      - "tools/**"
+      - ".github/workflows/audio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audio-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install edge-tts
+      - run: node tools/export.mjs
+      - run: python tools/gen_audio.py
+      - name: 음성 파일 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A audio
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "음성 파일 자동 생성"
+          git push
