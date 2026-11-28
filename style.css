@@ -194,3 +194,46 @@ input, select { font: inherit; color: inherit; }
 .empty b { display: block; font-size: 20px; color: var(--fg); margin-bottom: 6px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- 화면 크기별 (갤럭시 폴드 커버 ~344px, 펼친 폴드 ~700-900px, 갤럭시 탭 800px 이상) ---------- */
+.home, .split, .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.plist { display: grid; gap: 12px; }
+
+/* 아주 좁은 화면 (폴드 커버 화면) */
+@media (max-width: 360px) {
+  #app { padding-left: max(14px, env(safe-area-inset-left, 0px)); padding-right: max(14px, env(safe-area-inset-right, 0px)); }
+  .hero-title { font-size: 23px; }
+  .card { padding: 18px; }
+  .phrase .en { font-size: 18px; }
+  .flash .q, .flash .a { font-size: 21px; }
+  .player .en { font-size: 22px; }
+  .grade { font-size: 15px; }
+  .pad button { height: 60px; }
+  .row { padding: 12px 10px; gap: 12px; }
+  .round.big { width: 76px; height: 76px; }
+}
+
+/* 펼친 폴드, 태블릿 세로 */
+@media (min-width: 700px) {
+  #app { max-width: 920px; padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); gap: 20px; }
+  .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .split > .col { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  .plist { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .hero-title { font-size: 30px; }
+  .flash, .player { min-height: 340px; }
+  .flash .q, .flash .a { font-size: 30px; }
+  .player .en { font-size: 30px; }
+  .convo { max-width: 720px; width: 100%; margin: 0 auto; }
+  .dock > div { max-width: 640px; }
+  .lock .pad { max-width: 360px; }
+  .flash { max-width: 720px; width: 100%; margin: 0 auto; }
+  .top + .bar { max-width: 720px; width: 100%; margin: 0 auto !important; }
+}
+
+/* 태블릿 가로, 큰 화면 */
+@media (min-width: 1100px) {
+  #app { max-width: 1180px; }
+  .plist { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}

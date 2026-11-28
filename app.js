@@ -203,12 +203,12 @@
     var todo = due + nl;
     var d = dToday();
     var pct = Math.round(mustLearned / mustAll.length * 100);
-    return '<div><p class="hero-title">' + (todo ? "오늘 공부할 문장이<br>" + todo + "개 있어요" : "오늘 할 복습을<br>모두 끝냈어요") + '</p>' +
+    return '<div class="home"><section class="col"><div><p class="hero-title">' + (todo ? "오늘 공부할 문장이<br>" + todo + "개 있어요" : "오늘 할 복습을<br>모두 끝냈어요") + '</p>' +
       '<p class="hero-sub">' + (days > 0 ? "MWC까지 " + days + "일 남았어요" : days === 0 ? "오늘이 MWC예요. 화이팅!" : "MWC 기간이에요. 현장에서 꺼내 보세요") + "</p></div>" +
       '<button class="btn" data-go="review">' + (todo ? "오늘 복습 시작하기" : "더 연습하기") + "</button>" +
       '<div class="card"><div class="dday"><div><h2>필수 문장 마스터</h2><span class="muted small">★★★ 문장 ' + mustAll.length + "개 중 " + mustLearned + "개 외움</span></div>" +
       '<span class="num">' + pct + '%</span></div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="stats"><div><b>' + learned + '</b><span>외운 문장</span></div><div><b>' + d.reviews + '</b><span>오늘 복습</span></div><div><b>' + Math.round(d.listenSec / 60) + '분</b><span>오늘 듣기</span></div></div></div>' +
+      '<div class="stats"><div><b>' + learned + '</b><span>외운 문장</span></div><div><b>' + d.reviews + '</b><span>오늘 복습</span></div><div><b>' + Math.round(d.listenSec / 60) + '분</b><span>오늘 듣기</span></div></div></div></section>' +
       '<div class="menu">' +
       menuRow("listen", "▶", "틀어놓고 듣기", "화면만 켜 두면 계속 재생돼요") +
       menuRow("cats", "가", "상황별 문장", ALL.length + "개 문장, 10개 상황") +
@@ -216,7 +216,7 @@
       menuRow("show", "Aa", "현장에서 보여주기", "말 대신 화면을 보여주세요") +
       menuRow("starred", "☆", "즐겨찾기", Object.keys(S.stars).length + "개") +
       menuRow("settings", "⚙", "설정", "D-day, 비밀번호, 구글 시트, 목소리") +
-      "</div>";
+      "</div></div>";
   }
   function menuRow(h, ic, t, s, pill) {
     return '<button class="row" data-go="' + h + '"><span class="ic">' + ic + '</span><span class="tx"><b>' + esc(t) + "</b><span>" + esc(s) + "</span></span>" + (pill || "") + '<span class="chev">›</span></button>';
@@ -243,12 +243,12 @@
     var c = DATA.categories.find(function (x) { return x.id === id; });
     if (!c) return viewCats();
     var ps = ALL.filter(function (p) { return p.cat === id; });
-    return top(c.name) + '<p class="muted" style="margin:0">' + esc(c.desc) + "</p>" + ps.map(phraseCard).join("") +
+    return top(c.name) + '<p class="muted" style="margin:0">' + esc(c.desc) + '</p><div class="plist">' + ps.map(phraseCard).join("") + "</div>" +
       '<div class="dock"><div><button class="btn" data-go="listen/' + id + '">▶ 이 상황 전체 듣기</button></div></div>';
   }
   function viewStarred() {
     var ps = ALL.filter(function (p) { return S.stars[p.id]; });
-    return top("즐겨찾기") + (ps.length ? ps.map(phraseCard).join("") + '<div class="dock"><div><button class="btn" data-go="listen/star">▶ 즐겨찾기 전체 듣기</button></div></div>'
+    return top("즐겨찾기") + (ps.length ? '<div class="plist">' + ps.map(phraseCard).join("") + '</div><div class="dock"><div><button class="btn" data-go="listen/star">▶ 즐겨찾기 전체 듣기</button></div></div>'
       : '<div class="empty"><b>아직 없어요</b>문장 카드의 ☆ 버튼을 누르면 여기에 모여요.</div>');
   }
 
@@ -307,17 +307,17 @@
     var p = BY_ID[L.list[L.idx]];
     var st = S.settings;
     var srcChips = SOURCES.concat(SOURCES.some(function (x) { return x[0] === L.src; }) ? [] : [[L.src, srcName(L.src)]]);
-    return top("틀어놓고 듣기") +
+    return top("틀어놓고 듣기") + '<div class="split"><div class="col">' +
       '<div class="player">' + (p ? '<span class="step">' + (L.idx + 1) + " / " + L.list.length + (L.phase ? " · " + L.phase : "") + '</span><div class="en" id="pl-en">' + esc(p.en) + '</div><div class="ko">' + esc(p.ko) + "</div>"
         : '<div class="empty"><b>재생할 문장이 없어요</b>다른 목록을 골라 보세요.</div>') + "</div>" +
-      '<div class="controls"><button class="round" data-act="lprev" aria-label="이전">⏮</button><button class="round big" data-act="ltoggle" aria-label="' + (L.on ? "일시정지" : "재생") + '">' + (L.on ? "❚❚" : "▶") + '</button><button class="round" data-act="lnext" aria-label="다음">⏭</button></div>' +
+      '<div class="controls"><button class="round" data-act="lprev" aria-label="이전">⏮</button><button class="round big" data-act="ltoggle" aria-label="' + (L.on ? "일시정지" : "재생") + '">' + (L.on ? "❚❚" : "▶") + '</button><button class="round" data-act="lnext" aria-label="다음">⏭</button></div></div>' +
       '<div class="card opt"><label>무엇을 들을까요</label><div class="chips">' + srcChips.map(function (s) { return '<button class="chip' + (L.src === s[0] ? " on" : "") + '" data-act="lsrc" data-v="' + s[0] + '">' + esc(s[1]) + "</button>"; }).join("") + "</div>" +
       '<label style="margin-top:8px">듣는 방식</label><div class="seg">' +
       [["ekE", "영→한→영"], ["EE", "영어만 2번"], ["kE", "한→영 퀴즈"]].map(function (x) { return '<button class="' + (st.pattern === x[0] ? "on" : "") + '" data-act="lpat" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<label style="margin-top:8px">속도</label><div class="seg">' +
       [[0.7, "느리게"], [0.9, "보통"], [1.05, "실전"]].map(function (x) { return '<button class="' + (st.rate === x[0] ? "on" : "") + '" data-act="lrate" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<div class="chips" style="margin-top:8px"><button class="chip' + (L.shuffle ? " on" : "") + '" data-act="lshuf">섞기</button><button class="chip' + (L.loop ? " on" : "") + '" data-act="lloop">끝나면 처음부터</button></div>' +
-      '<p class="small muted" style="margin:6px 0 0">재생 중에는 화면이 꺼지지 않게 해 둘게요. 휴대폰을 잠그면 소리가 멈출 수 있어요.</p></div>';
+      '<p class="small muted" style="margin:6px 0 0">재생 중에는 화면이 꺼지지 않게 해 둘게요. 휴대폰을 잠그면 소리가 멈출 수 있어요.</p></div></div>';
   }
   function listenUpdate() {
     if (route().name !== "listen") return;
