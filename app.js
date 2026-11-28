@@ -263,21 +263,41 @@
 
   /* ================= 틀어놓고 듣기 ================= */
   var MODES = {
+    immerse: { name: "평소에 틀어두기", desc: "영업 현장 대화를 먼저 영어로만 듣고, 바로 뜻과 함께 한 번 더. 사이사이 고객이 자주 하는 말을 여러 억양으로", seq: ["en", 1, "ac", 1.2, "ko", 1, "en", 2.5], src: "mix" },
     basic: { name: "기본", desc: "영어 → 한국어 뜻 → 천천히 영어", seq: ["en", 1, "ko", 1, "sl", 2] },
     drive: { name: "운전·이동", desc: "여러 나라 억양으로, 손 대지 않고 계속", seq: ["ac", 1, "ko", 1, "en", 2.5] },
     sleep: { name: "잠잘 때", desc: "천천히, 작은 소리로 듣다가 타이머로 자동 종료", seq: ["sl", 2, "ko", 3, "sl", 5], vol: 0.55, speed: 0.95, timer: 30 },
     quiz: { name: "한→영 퀴즈", desc: "뜻을 듣고 3초 안에 영어 떠올리기", seq: ["ko", 3, "en", 1, "sl", 2] },
     repeat: { name: "영어만", desc: "영어만 반복해서 귀에 익히기", seq: ["en", 1, "ac", 1, "sl", 2] }
   };
-  var SOURCES = [["today", "오늘 배울 문장"], ["weak", "못 외운 문장"], ["must", "필수 ★★★"], ["dlgall", "상황 대화 전체"], ["star", "즐겨찾기"], ["all", "전체 문장"]];
-  var L = { on: false, src: "today", list: [], idx: 0, startedAt: 0, count: 0, phase: "", endAt: 0, timer: 0, shuffle: false };
+  var SOURCES = [["mix", "영업 현장 믹스"], ["today", "오늘 배울 문장"], ["weak", "못 외운 문장"], ["must", "필수 ★★★"], ["dlgall", "상황 대화 전체"], ["star", "즐겨찾기"], ["all", "전체 문장"]];
+  var L = { on: false, src: (MODES[S.settings.mode] || {}).src || "today", list: [], idx: 0, startedAt: 0, count: 0, phase: "", endAt: 0, timer: 0, shuffle: false };
 
   /* 목록 항목: {type:"p", id} 또는 {type:"d", id, i} */
+  /* 영업 현장 믹스: 대화를 영어로만 한 번 → 뜻과 함께 한 번 → 고객이 자주 하는 말 3개. 끝없이 이어져요 */
+  var MIX_FIRST = ["d30", "d31", "d32", "d33", "d34", "d35", "d2", "d1", "d22", "d29", "d9", "d3", "d25", "d26", "d27", "d28", "d24"];
+  function mixItems() {
+    var ds = MIX_FIRST.filter(function (id) { return DLG_BY[id]; }).map(function (id) { return DLG_BY[id]; });
+    DLG.forEach(function (d) { if (ds.indexOf(d) < 0) ds.push(d); });
+    if (L.shuffle) shuffle(ds);
+    var pool = ALL.filter(function (p) { return p.cat === "sales" || p.cat === "hear"; });
+    pool.sort(function (a, b) { return a.pri - b.pri; });
+    var k = 0, out = [];
+    ds.forEach(function (d) {
+      d.lines.forEach(function (l, i) { out.push({ type: "d", id: d.id, i: i, pass: 1 }); });
+      d.lines.forEach(function (l, i) { out.push({ type: "d", id: d.id, i: i, pass: 2 }); });
+      for (var r = 0; r < 3 && pool.length; r++) { out.push({ type: "p", id: pool[k % pool.length].id }); k++; }
+    });
+    out.keep = true;
+    return out;
+  }
   function srcItems(src) {
     var ids;
+    if (src === "mix") return mixItems();
     if (src === "dlgall" || src.indexOf("dlg-") === 0) {
       var ds = src === "dlgall" ? DLG : [DLG_BY[src.slice(4)]].filter(Boolean), out = [];
       ds.forEach(function (d) { d.lines.forEach(function (l, i) { out.push({ type: "d", id: d.id, i: i }); }); });
+      out.keep = true; // 대화는 순서가 섞이면 안 돼요
       return out;
     }
     if (src === "today") {
@@ -312,7 +332,8 @@
     if (!it) return { en: "", ko: "" };
     if (it.type === "p") { var p = BY_ID[it.id]; return { en: p.en, ko: p.ko }; }
     var d = DLG_BY[it.id], l = d.lines[it.i];
-    return { en: l.en, ko: l.ko, who: l.who === "B" ? "나" : "상대방", title: d.title };
+    var ko = it.pass === 1 ? "먼저 영어로만 들어 보세요. 바로 다음에 뜻과 함께 한 번 더 나와요." : l.ko;
+    return { en: l.en, ko: ko, who: (l.who === "B" ? "나" : "상대방") + (it.pass === 1 ? " · 영어로만" : it.pass === 2 ? " · 뜻과 함께" : ""), title: d.title };
   }
   function stepsFor(it, mode) {
     var m = MODES[mode], sp = S.settings.speed * (m.speed || 1), out = [];
@@ -321,11 +342,13 @@
       var en = { file: c.en, text: l.en, lang: "en", rate: 0.95, speed: sp, label: "영어" };
       var sl = { file: c.sl, text: l.en, lang: "en", rate: 0.75, speed: sp, label: "천천히" };
       var ko = { file: c.ko, text: l.ko, lang: "ko", rate: 1, label: "뜻" };
-      if (mode === "quiz") out = [ko, { gap: 3 }, en, { gap: 1.5 }];
+      if (it.pass === 1) out = [en, { gap: 0.7 }];
+      else if (it.pass === 2) out = [en, { gap: 0.4 }, ko, { gap: 1 }];
+      else if (mode === "quiz") out = [ko, { gap: 3 }, en, { gap: 1.5 }];
       else if (mode === "repeat" || mode === "drive") out = [en, { gap: 1 }];
       else if (mode === "sleep") out = [sl, { gap: 2 }, ko, { gap: 4 }];
       else out = [en, { gap: 0.5 }, ko, { gap: 1 }];
-      if (it.i === d.lines.length - 1) out.push({ gap: 3 });
+      if (it.i === d.lines.length - 1) out.push({ gap: it.pass === 1 ? 2 : 3 });
       return out;
     }
     var labels = { en: "영어", ac: "다른 억양", sl: "천천히", ko: "뜻" };
@@ -394,7 +417,7 @@
     document.getElementById("pl-timer").textContent = timerLabel();
   }
   function timerLabel() { if (!L.endAt || !L.on) return L.timer ? L.timer + "분 뒤 자동 종료" : ""; var m = Math.max(0, Math.ceil((L.endAt - Date.now()) / 60000)); return m + "분 뒤 자동 종료"; }
-  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function shuffle(a) { if (a.keep) return a; for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
   /* 잠금 화면·블루투스·차량 버튼으로 조작 */
   function setMediaHandlers() {
@@ -470,6 +493,7 @@
       '<span class="num">' + pct + '%</span></div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="stats"><div><b>' + ALL.filter(function (p) { return isLearned(p.id); }).length + '</b><span>외운 문장</span></div><div><b>' + d.reviews + '</b><span>오늘 복습</span></div><div><b>' + lmin + '분</b><span>오늘 듣기</span></div></div></div>' +
       '</section><div class="menu">' +
+      '<button class="row" data-act="listenfrom" data-v="mix" data-mode="immerse"><span class="ic">🎧</span><span class="tx"><b>평소에 틀어두기</b><span>영업 현장 대화와 고객이 자주 하는 말. 일하면서 배경처럼</span></span><span class="chev">›</span></button>' +
       menuRow("listen", "▶", "틀어놓고 듣기", "운전, 이동, 잠잘 때. 화면을 꺼도 들려요") +
       menuRow("cards", "!", "현장 카드", "행사 당일, 말 대신 화면을 보여주세요") +
       menuRow("cats", "가", "상황별 문장", ALL.length + "개 문장, " + DATA.categories.length + "개 상황") +
@@ -800,6 +824,7 @@
       case "lmode":
         S.settings.mode = b.dataset.v; save();
         if (MODES[b.dataset.v].timer && !L.timer) L.timer = MODES[b.dataset.v].timer;
+        if (MODES[b.dataset.v].src && L.src !== MODES[b.dataset.v].src) { listenSetSource(MODES[b.dataset.v].src); break; }
         if (L.on) { listenPause(); listenStart(); } else render(); break;
       case "lspeed": S.settings.speed = +b.dataset.v; save(); if (L.on) { listenPause(); listenStart(); } else render(); break;
       case "ltimer": L.timer = +b.dataset.v; L.endAt = L.timer && L.on ? Date.now() + L.timer * 60000 : 0; render(); break;

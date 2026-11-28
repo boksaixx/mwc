@@ -6,10 +6,12 @@ window.MWC_CONFIG = {
   eventDate: "2027-03-01",     // MWC 시작일 (공식 일정 확인 후 수정)
   sheetUrl: "",                // 구글 시트 Apps Script 웹 앱 주소
 
-  vpEn: "Mr. Kim",             // 부사장님 영어 호칭
-  vpKo: "김 부사장님",          // 한국어 호칭
+  vpEn: "Mr. Kim",             // 부사장님 영어 호칭 (김홍근 부사장님)
+  vpFull: "Mr. Hong-geun Kim", // 처음 소개할 때 쓰는 전체 이름 (명함 영문 표기와 맞추기)
+  vpFullPr: "미스터 홍근 킴",   // 전체 이름 발음
+  vpKo: "김홍근 부사장님",      // 한국어 호칭
   vpPr: "미스터 킴",            // 영어 호칭 발음
-  meEn: "Bok",                 // 내 영어 이름
-  mePr: "복",                  // 내 이름 발음
+  meEn: "Jake",                // 내 영어 이름
+  mePr: "제이크",               // 내 이름 발음
   hall: "3"                    // 부스 홀 번호
 };
