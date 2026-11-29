@@ -175,10 +175,10 @@ window.MWC_DATA = {
         ["It's a traditional Korean gift. We hope you like it.","한국 전통 선물이에요. 마음에 드셨으면 좋겠어요.","잇츠 어 트래디셔널 코리안 기프트. 위 홉 유 라잌 잇",2],
         ["We'll send you a summary of today's meeting.","오늘 미팅 내용을 정리해서 보내 드릴게요.","위일 센드 유 어 써머리 오브 투데이즈 미팅",2],
         ["Could you send us the photos later?","사진은 나중에 보내 주시겠어요?","쿠쥬 센드 어스 더 포토즈 레이터?",2],
-        ["I'm {ME}. I'm assisting Mr. Kim today.","저는 {ME}예요. 오늘 부사장님을 모시고 있어요.","아임 {MEP}. 아임 어시스팅 미스터 킴 투데이",1,"내가 누구인지 밝힐 때. 상대 직원·비서에게"],
-        ["Mr. Kim has arrived. I'll bring him over now.","부사장님께서 도착하셨어요. 지금 모시고 갈게요.","미스터 킴 해즈 어라이브드. 아일 브링 힘 오버 나우",1],
-        ["Please wait here for a moment. I'll bring Mr. Kim.","여기서 잠시만 기다려 주세요. 부사장님 모셔 올게요.","플리즈 웨잇 히어 포 어 모먼트. 아일 브링 미스터 킴",1],
-        ["Please contact me about Mr. Kim's schedule.","부사장님 일정은 저에게 연락 주세요.","플리즈 컨택트 미 어바웃 미스터 킴즈 스케줄",1,"명함 주면서. 연락 창구를 나로 모으기"]
+        ["I'm {ME}. I'm assisting {VP} today.","저는 {ME}예요. 오늘 부사장님을 모시고 있어요.","아임 {MEP}. 아임 어시스팅 {VPP} 투데이",1,"내가 누구인지 밝힐 때. 상대 직원·비서에게"],
+        ["{VP} has arrived. I'll bring him over now.","부사장님께서 도착하셨어요. 지금 모시고 갈게요.","{VPP} 해즈 어라이브드. 아일 브링 힘 오버 나우",1],
+        ["Please wait here for a moment. I'll bring {VP}.","여기서 잠시만 기다려 주세요. 부사장님 모셔 올게요.","플리즈 웨잇 히어 포 어 모먼트. 아일 브링 {VPP}",1],
+        ["Please contact me about {VP}'s schedule.","부사장님 일정은 저에게 연락 주세요.","플리즈 컨택트 미 어바웃 {VPP}즈 스케줄",1,"명함 주면서. 연락 창구를 나로 모으기"]
       ]
     },
     {

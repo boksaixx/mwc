@@ -561,6 +561,15 @@
       return glossOf(part) ? '<span class="gw" data-w="' + esc(part) + '">' + esc(part) + "</span>" : esc(part);
     }).join("");
   }
+  /* 문장 뜻 풀이: 덩어리별 뜻 + 왜 이런 뜻인지 */
+  var BREAK = window.MWC_BREAK || {};
+  var BK_OPEN = {};
+  function breakHTML(id, compact) {
+    var b = BREAK[id]; if (!b) return "";
+    return '<div class="brk' + (compact ? " compact" : "") + '"><div class="bk-title">🧩 뜻 풀이</div><div class="bk-chunks">' +
+      b.c.map(function (x) { return '<span class="bk-c"><b>' + esc(C.fill(x[0], CFG)) + "</b><span>" + esc(C.fill(x[1], CFG)) + "</span></span>"; }).join('<span class="bk-plus">+</span>') + "</div>" +
+      (b.t ? '<p class="bk-tip">💡 ' + esc(C.fill(b.t, CFG)) + "</p>" : "") + "</div>";
+  }
   function showWord(el) {
     var w = el.dataset.w, g = glossOf(w);
     if (!g) return;
@@ -702,7 +711,9 @@
       '<div class="en">' + wordify(p.en) + '</div><div class="ko">' + esc(p.ko) + '</div><div class="pr">' + esc(p.pr) + "</div>" +
       (p.note ? '<div class="note">' + esc(p.note) + "</div>" : "") +
       (pt ? '<div class="hook"><b>' + esc(pt[1]) + "</b> = " + esc(pt[2]) + "</div>" : "") +
+      (BK_OPEN[p.id] ? breakHTML(p.id) : "") +
       '<div class="acts"><button class="chip" data-act="play" data-id="' + p.id + '">▶ 듣기</button>' + loopBtn(p.id) + '<button class="chip" data-act="slow" data-id="' + p.id + '">천천히</button>' +
+      (BREAK[p.id] ? '<button class="chip bk' + (BK_OPEN[p.id] ? " on" : "") + '" data-act="bk" data-id="' + p.id + '">🧩 뜻 풀이</button>' : "") +
       '<button class="chip" data-go="drill/' + p.id + '">외우기</button>' +
       '<button class="chip" data-act="showone" data-id="' + p.id + '">보여주기</button>' +
       '<button class="chip star' + (S.stars[p.id] ? " on" : "") + '" data-act="star" data-id="' + p.id + '" aria-label="즐겨찾기">' + (S.stars[p.id] ? "★" : "☆") + "</button></div></div>";
@@ -796,7 +807,7 @@
         (c && pt ? '<p class="hint-pt">힌트: ' + esc(pt[1]) + "</p>" : "") + "</div>" +
         '<div class="dock"><div><button class="btn" data-act="reveal">정답 보기</button></div></div>';
     }
-    return head + '<div class="flash"><span class="tag">' + label + " · " + esc(p.catName) + "</span>" + priBadge(p.pri) + '<p class="muted" style="margin:0">' + esc(p.ko) + '</p><p class="a">' + wordify(p.en) + '</p><p class="pr">' + esc(p.pr) + "</p>" +
+    return head + '<div class="flash"><span class="tag">' + label + " · " + esc(p.catName) + "</span>" + priBadge(p.pri) + '<p class="muted" style="margin:0">' + esc(p.ko) + '</p><p class="a">' + wordify(p.en) + '</p><p class="pr">' + esc(p.pr) + "</p>" + breakHTML(p.id, true) +
       (pt ? '<p class="hook center"><b>' + esc(pt[1]) + "</b> = " + esc(pt[2]) + "</p>" : "") +
       (p.note ? '<p class="small accent" style="margin:0">' + esc(p.note) + "</p>" : "") +
       '<div class="chips center"><button class="chip" data-act="play" data-id="' + p.id + '">▶ 다시 듣기</button>' + loopBtn(p.id) + '<button class="chip" data-act="slow" data-id="' + p.id + '">천천히</button></div></div>' +
@@ -828,7 +839,7 @@
     var body = "", foot = "";
     if (st === 0) {
       if (DR.autoPlayed !== DR.i) { DR.autoPlayed = DR.i; setTimeout(function () { playOne(p.id, "triple"); }, 300); }
-      body = '<div class="flash"><p class="muted" style="margin:0">' + esc(p.ko) + '</p><p class="a">' + wordify(p.en) + '</p><p class="pr">' + esc(p.pr) + "</p>" +
+      body = '<div class="flash"><p class="muted" style="margin:0">' + esc(p.ko) + '</p><p class="a">' + wordify(p.en) + '</p><p class="pr">' + esc(p.pr) + "</p>" + breakHTML(p.id, true) +
         (pt ? '<p class="hook center"><b>' + esc(pt[1]) + "</b> = " + esc(pt[2]) + "</p>" : "") +
         '<p class="hint">소리를 들으며 입 모양으로 따라 해 보세요. 소리 내지 않아도 돼요.</p><div class="chips center"><button class="chip" data-act="play3" data-id="' + p.id + '">▶ 3번 듣기</button>' + loopBtn(p.id) + '<button class="chip" data-act="slow" data-id="' + p.id + '">천천히</button></div></div>';
       foot = '<button class="btn" data-act="dnext">다음 · 끊어서 쌓기</button>';
@@ -952,7 +963,7 @@
         '<ul class="g-list"><li><b>평소에 틀어두기</b> (추천): 영업 대화를 영어로만 듣고, 바로 뜻과 함께 한 번 더</li><li><b>운전·이동</b>: 여러 나라 억양으로, 손 안 대고</li><li><b>잠잘 때</b>: 작고 느리게, 타이머로 자동 종료</li><li><b>한→영 퀴즈</b>: 뜻을 듣고 3초 안에 영어 떠올리기</li></ul>' +
         '<p class="muted">홈 화면 맨 위 🎧 버튼 하나면 바로 시작돼요.</p>' },
       { ic: "💬", t: "문장과 대화", b: "<p><b>상황별 문장</b> " + ALL.length + "개, <b>상황 대화</b> " + DLG.length + "개가 있어요.</p>" +
-        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li></ul>" },
+        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li><b>🧩 뜻 풀이</b>는 문장을 덩어리로 나눠 왜 그런 뜻인지 보여줘요. 복습 정답 화면에 항상 나와요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li></ul>" },
       { ic: "📱", t: "행사 당일엔 현장 카드", b: "<p>말이 안 나오면 <b>현장 카드</b>를 누르세요. 큰 글씨로 화면에 뜨고 소리도 같이 나와요. 휴대폰을 상대에게 보여주면 돼요.</p>" +
         '<div class="g-demo card">' + gBtn("", "Could you speak a little more slowly, please?", "조금만 천천히 말씀해 주시겠어요?") + "</div>" +
         '<p class="muted">못 알아들었을 때, VIP 모시기, 부사장님 의전, 이동, 긴급 상황별로 모아 뒀어요.</p>' },
@@ -1126,6 +1137,7 @@
       case "pin": pressPin(b.dataset.k); break;
       case "play": playOne(id); break;
       case "loop": loopOne(id); break;
+      case "bk": BK_OPEN[id] = !BK_OPEN[id]; render(); break;
       case "slow": playOne(id, "sl"); break;
       case "play3": playOne(id, "triple"); break;
       case "say": sayText(b.dataset.t, 0.85); break;

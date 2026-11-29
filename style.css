@@ -467,3 +467,14 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .wp-ko { margin: 0; font-size: 18px; line-height: 1.5; }
 .wp-acts { display: flex; gap: 8px; margin-top: 6px; }
 .chip.loop.on { background: var(--accent); color: #fff; }
+/* 문장 뜻 풀이 */
+.brk { background: var(--bg); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.bk-title { font-size: 13px; font-weight: 700; color: var(--sub); }
+.bk-chunks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bk-c { display: inline-flex; flex-direction: column; gap: 2px; background: var(--card); border-radius: 10px; padding: 6px 10px; border: 1px solid var(--line); }
+.bk-c b { font-size: 15px; font-weight: 700; color: var(--accent); }
+.bk-c span { font-size: 13px; color: var(--fg); }
+.bk-plus { color: var(--faint); font-weight: 700; font-size: 13px; }
+.bk-tip { margin: 0; font-size: 14px; line-height: 1.55; color: var(--fg); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; }
+.brk.compact .bk-c b { font-size: 14px; }
+.chip.bk.on { background: var(--accent-soft); color: var(--accent); }
