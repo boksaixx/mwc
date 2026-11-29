@@ -861,7 +861,8 @@
       '<div class="card btns"><h2>공부 분량</h2><div class="field"><label for="s-new">하루 새 문장 수</label><select id="s-new">' + [5, 8, 12, 15, 20, 30].map(function (n) { return "<option" + (n === st.newPerDay ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
       '<div class="card"><h2>문장에 들어가는 이름</h2><p class="small muted" style="margin:6px 0 0">부사장님: ' + esc(CFG.vpEn) + " (" + esc(CFG.vpKo) + ")<br>내 이름: " + esc(CFG.meEn) + "<br>부스: Hall " + esc(CFG.hall) + "<br>바꾸려면 Claude에게 알려 주세요. 문장과 음성이 같이 바뀌어요.</p></div>" +
-      '<div class="card btns"><h2>구글 시트 기록</h2><p class="small muted" style="margin:0">' + (CFG.sheetUrl ? "연결되어 있어요." : "복습·듣기 기록을 내 구글 시트에 쌓아요.") + "</p>" +
+      '<div class="card btns"><h2>구글 시트 기록</h2><p class="small muted" style="margin:0">' + (sheetUrl() ? "연결되어 있어요." + (st.sheetLink ? ' <a href="' + esc(st.sheetLink) + '" target="_blank" rel="noopener">시트 열기</a>' : "") : "아직 연결 전이에요. 복습·듣기 기록을 내 구글 시트에 쌓아요.") + "</p>" +
+      '<button class="btn" data-go="sheet">' + (sheetUrl() ? "연결 방법 다시 보기" : "구글 시트 연결하기 (5분)") + "</button>" +
       '<div class="field"><label for="s-sheet">연결 주소</label><input id="s-sheet" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(st.sheetUrl || CFG.sheetUrl) + '"></div>' +
       '<button class="btn soft" data-act="testsheet">연결 테스트</button><p class="small muted" style="margin:0">아직 못 보낸 기록: ' + S.queue.length + "개</p></div>" +
       '<div class="card btns"><h2>비밀번호 바꾸기</h2><div class="field"><label for="s-pin">새 비밀번호 (숫자 4자리)</label><input id="s-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>' +
@@ -869,6 +870,45 @@
       '<div class="card btns"><h2>기기 목소리</h2><p class="small muted" style="margin:0">음성 파일을 못 불러올 때만 써요.</p><div class="field"><label for="s-env">영어</label><select id="s-env">' + opts(en, st.enVoice) + '</select></div><div class="field"><label for="s-kov">한국어</label><select id="s-kov">' + opts(ko, st.koVoice) + "</select></div></div>" +
       '<div class="btns"><button class="btn" data-act="savesettings">저장</button><button class="btn gray" data-act="lock">잠그기</button><button class="btn gray" data-act="reset">학습 기록 초기화</button></div>';
   }
+  /* ================= 구글 시트 연결 안내 ================= */
+  var SH = { code: "", msg: "", ok: false };
+  function loadSheetCode() {
+    if (SH.code) return Promise.resolve(SH.code);
+    return fetch("google-sheet/Code.gs", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) { SH.code = t; return t; });
+  }
+  function viewSheet() {
+    var st = S.settings, cur = st.sheetUrl || CFG.sheetUrl;
+    function step(n, t, body) { return '<div class="card sstep"><div class="sn">' + n + '</div><div class="sb"><b>' + t + "</b>" + body + "</div></div>"; }
+    return top("구글 시트 연결") +
+      '<p class="muted" style="margin:0">한 번만 하면 돼요. <b>PC에서</b> 크롬으로 하는 게 가장 쉬워요. 구글에 로그인된 상태로 시작하세요.</p>' +
+      (cur && SH.ok ? '<div class="card ok-card"><b>✓ 연결됐어요</b>' + (st.sheetLink ? '<a class="btn soft" href="' + esc(st.sheetLink) + '" target="_blank" rel="noopener">내 구글 시트 열기</a>' : "") + "</div>" : "") +
+      step(1, "코드 복사하기", '<span>아래 버튼을 누르면 연결용 코드가 복사돼요.</span><button class="btn soft" data-act="sheetcopy">코드 복사</button>' +
+        (SH.showCode ? '<textarea class="codebox" readonly>' + esc(SH.code) + "</textarea><span class=\"small muted\">복사가 안 되면 위 칸을 길게 눌러 전체 선택 후 복사하세요.</span>" : "")) +
+      step(2, "Apps Script 열고 붙여넣기", '<span>버튼을 누르면 새 프로젝트가 열려요. 원래 있던 글자를 <b>모두 지우고</b> 붙여넣은 뒤, 💾 저장(Ctrl+S)을 누르세요.</span><a class="btn soft" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Apps Script 열기</a>') +
+      step(3, "웹 앱으로 배포하기", '<ol class="slist"><li>오른쪽 위 파란 버튼 <b>배포</b> → <b>새 배포</b></li><li>왼쪽 ⚙ 톱니 → <b>웹 앱</b> 선택</li><li>다음 사용자 인증 정보로 실행: <b>나</b></li><li>액세스 권한이 있는 사용자: <b>모든 사용자</b></li><li><b>배포</b> 누르기</li></ol>') +
+      step(4, "권한 허용하기", '<span><b>액세스 승인</b> → 내 구글 계정 선택. "Google에서 확인하지 않은 앱" 경고가 나오면 정상이에요. 내가 직접 만든 코드라서 그래요.</span><ol class="slist"><li>왼쪽 아래 <b>고급</b></li><li><b>(안전하지 않음)으로 이동</b></li><li><b>허용</b></li></ol>') +
+      step(5, "주소 붙여넣고 연결하기", '<span>배포가 끝나면 나오는 <b>웹 앱 URL</b>을 복사(Copy)해서 아래 칸에 붙여넣으세요. https://script.google.com/macros/s/ 로 시작해요.</span>' +
+        '<div class="field"><label for="s-sheet2">웹 앱 URL</label><input id="s-sheet2" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(cur) + '"></div>' +
+        '<button class="btn" data-act="sheetconnect">연결하기</button>' + (SH.msg ? '<p class="small ' + (SH.ok ? "good-tx" : "bad-tx") + '" style="margin:0">' + esc(SH.msg) + "</p>" : "")) +
+      '<p class="small muted" style="margin:0">연결되면 내 구글 드라이브에 "MWC 영어 학습기록" 시트가 생기고, 복습·듣기 기록이 한 줄씩 쌓여요. 이 주소를 Claude에게 보내 주시면 휴대폰, 폴드, 탭 모든 기기에 한 번에 적용해 드려요.</p>';
+  }
+  function sheetConnect() {
+    var el = document.getElementById("s-sheet2"), u = el ? el.value.trim() : "";
+    if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)) { SH.ok = false; SH.msg = "주소가 맞지 않아요. https://script.google.com/macros/s/ 로 시작하는 웹 앱 URL을 넣어 주세요."; render(); return; }
+    if (/\/edit(\?|$)|\/home\//.test(u)) { SH.ok = false; SH.msg = "편집 화면 주소예요. 배포 후 나오는 '웹 앱 URL'(끝이 /exec)을 넣어 주세요."; render(); return; }
+    S.settings.sheetUrl = u === CFG.sheetUrl ? "" : u; save();
+    SH.msg = "연결하는 중이에요..."; SH.ok = false; render();
+    fetch(u).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) throw new Error("bad");
+      SH.ok = true; SH.msg = "연결됐어요! 지금부터 기록이 시트에 쌓여요.";
+      if (j.sheet) S.settings.sheetLink = j.sheet;
+      save(); log("연결 테스트", "", "OK"); flush(); render();
+    }).catch(function () {
+      SH.ok = false; SH.msg = "아직 연결이 안 돼요. 3단계에서 '모든 사용자'를 골랐는지, 4단계 권한 허용을 마쳤는지 확인해 주세요. 주소는 저장해 뒀어요.";
+      render();
+    });
+  }
+
   function readSettings() {
     var st = S.settings;
     function val(id) { var el = document.getElementById(id); return el ? el.value : null; }
@@ -892,7 +932,7 @@
     var v = {
       home: viewHome, plan: viewPlan, cats: viewCats, cat: function () { return viewCat(r.arg); }, starred: viewStarred, patterns: viewPatterns,
       review: viewReview, drill: function () { return viewDrill(r.arg); }, listen: function () { return viewListen(r.arg); },
-      talks: viewTalks, talk: function () { return viewTalk(r.arg); }, cards: viewCards, settings: viewSettings, guide: viewGuide, must: viewMust
+      talks: viewTalks, talk: function () { return viewTalk(r.arg); }, cards: viewCards, settings: viewSettings, guide: viewGuide, must: viewMust, sheet: viewSheet
     }[r.name] || viewHome;
     if (r.name === "home" && !guideSeen()) v = viewGuide; // 처음 한 번은 사용법부터
     $app.innerHTML = v() + (r.name !== "listen" && L.on ? '<div class="nowbar" id="nowbar">' + nowbarInner() + "</div>" : "");
@@ -976,6 +1016,12 @@
         S.settings.pinHash = hashPin(v); save(); toast("비밀번호를 바꿨어요"); render(); break;
       case "theme": applyTheme(b.dataset.v); render(); break;
       case "catf": CATF = b.dataset.v; render(); break;
+      case "sheetconnect": sheetConnect(); break;
+      case "sheetcopy":
+        loadSheetCode().then(function (t) {
+          return navigator.clipboard.writeText(t).then(function () { toast("코드를 복사했어요. 2단계로 가세요"); });
+        }).catch(function () { SH.showCode = true; render(); toast("아래 칸에서 직접 복사해 주세요"); });
+        break;
       case "mustf": M.f = b.dataset.v; render(); break;
       case "musthide": M.hide = b.checked; M.open = {}; render(); break;
       case "mtap": M.open[id] = true; playOne(id); if (M.hide) render(); break;

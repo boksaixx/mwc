@@ -435,3 +435,17 @@ input, select { font: inherit; color: inherit; }
 .m-pr { font-size: 13px; color: var(--sub); }
 .m-hid { font-size: 13px; color: var(--faint); }
 .row .tx .pri.inl { display: inline-flex; font-size: 12px; color: var(--bad); margin-top: 6px; }
+/* 구글 시트 연결 안내 */
+.sstep { display: flex; gap: 14px; align-items: flex-start; }
+.sstep .sn { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.sstep .sb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.sstep .sb > b { font-size: 17px; }
+.sstep .sb > span { font-size: 15px; color: var(--sub); line-height: 1.55; }
+.slist { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: var(--sub); }
+.slist b, .sstep .sb > span b { color: var(--fg); }
+.codebox { width: 100%; height: 140px; font: 12px/1.4 ui-monospace, monospace; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--bg); color: var(--fg); }
+.ok-card { display: flex; flex-direction: column; gap: 10px; background: var(--good-soft); color: var(--good); }
+.ok-card b { font-size: 17px; }
+.good-tx { color: var(--good); font-weight: 600; }
+.bad-tx { color: var(--bad); font-weight: 600; }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
