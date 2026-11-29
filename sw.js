@@ -1,5 +1,6 @@
 /* 전시장 와이파이가 약할 때를 대비한 오프라인 캐시. 인터넷이 되면 항상 최신 파일을 먼저 받아요. */
-var CACHE = "mwc-en-v7";
+var CACHE = "mwc-en-v8";
+var AUDIO = "mwc-audio"; // 음성 파일 전용. 앱을 업데이트해도 지우지 않아요
 var FILES = ["./", "index.html", "style.css", "app.js", "common.js", "data.js", "glossary.js", "breakdown.js", "config.js", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "audio/manifest.json",
   "audio/silence-0.5.mp3", "audio/silence-1.mp3", "audio/silence-2.mp3", "audio/silence-3.mp3", "audio/silence-5.mp3", "audio/silence-8.mp3"];
 self.addEventListener("install", function (e) {
@@ -7,7 +8,7 @@ self.addEventListener("install", function (e) {
   self.skipWaiting();
 });
 self.addEventListener("activate", function (e) {
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE && k !== AUDIO; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function (e) {
   var req = e.request;
@@ -17,7 +18,7 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname.indexOf("/audio/x/") >= 0) {
     e.respondWith(caches.match(url.pathname).then(function (hit) {
       return hit || fetch(url.pathname).then(function (res) {
-        if (res.status === 200) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(url.pathname, copy); }); }
+        if (res.status === 200) { var copy = res.clone(); caches.open(AUDIO).then(function (c) { c.put(url.pathname, copy); }); }
         return res;
       });
     }));

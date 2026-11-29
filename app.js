@@ -172,6 +172,7 @@
     c.seen++; c.last = n;
     if (g === 0) { c.box = 0; c.due = n; c.ng++; }
     else if (g === 1) { c.box = Math.max(1, Math.min(c.box, 2)); c.due = n + 1; }
+    else if (!isNew && c.due > n) { c.ok++; } // 아직 확인할 날이 아니면(같은 날 또 맞힘) 단계는 그대로: 날을 바꿔 맞혀야 오래 기억나요
     else { c.box = Math.min(c.ng >= 2 ? 3 : 5, c.box + 1); c.due = n + INTERVAL[c.box]; c.ok++; } // 여러 번 틀린 문장은 간격을 짧게
     c.u = Date.now(); S.cards[id] = c;
     var d = dToday(); if (isNew) d.new++; d.reviews++;
@@ -279,7 +280,7 @@
    * 1순위: 미리 만든 음성 파일 (자연스러운 목소리, 화면이 꺼져도 계속 재생)
    * 2순위: 기기의 음성 읽기(TTS) */
   var MAN = null;
-  fetch("audio/manifest.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { MAN = m; if (route().name === "listen") render(); }).catch(function () {});
+  fetch("audio/manifest.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { MAN = m; if (route().name === "listen") render(); return offCheck(); }).catch(function () {});
   var AU = new Audio(); AU.preload = "auto";
   var synth = window.speechSynthesis, voices = [];
   function loadVoices() { voices = synth ? synth.getVoices() : []; }
@@ -666,6 +667,7 @@
       '<div><p class="eyebrow">' + (days > 0 ? "MWC D-" + days : days === 0 ? "오늘 MWC 개막" : "MWC 현장") + (sk ? ' · <span class="fire">🔥 ' + sk + "일 연속</span>" : "") + '</p>' +
       '<p class="hero-title">' + esc(CFG.meEn) + "님, " + CHEERS[dayNum() % CHEERS.length] + "</p></div>" +
       installCard(false) + syncBanner() +
+      (days <= 14 && OFF.have !== null && OFF.have < OFF.total ? '<button class="card sync-bn warn" data-go="settings"><b>📶 출장 전 음성 미리 받기</b><span>전시장 와이파이가 끊겨도 소리가 나오게, 와이파이에서 한 번 받아 두세요 ›</span></button>' : "") +
       '<div class="card goals"><h2>오늘의 목표</h2>' + goals + "</div>" +
       '<button class="card stage" data-go="plan"><span class="stage-top"><span class="pill">' + (st.idx + 1) + "/" + DATA.plan.length + "단계</span><b>" + esc(st.title) + '</b><span class="chev">›</span></span>' +
       '<span class="muted small">' + esc(st.goal) + (st.idx < DATA.plan.length - 1 ? " · " + mmdd(st.until) + "까지" : "") + "</span></button>" +
@@ -767,7 +769,7 @@
     return top("주요 표현 점검") +
       '<div class="card"><div class="dday"><div><h2>필수 ' + all.length + "개</h2><span class=\"muted small\">" + done + "개 외움 · " + g.ing + "개 익히는 중</span></div><span class=\"num\">" + pct + '%</span></div>' + progBar(g) +
       '<p class="muted small" style="margin:10px 0 0">이 목록이 출장 전에 꼭 외울 전부예요. 한국어를 보고 영어가 바로 떠오르면 외운 거예요. 오래 기억하도록 복습에서 <b>"알아요"를 3번</b>(오늘 → 내일 → 이틀 뒤) 받으면 ✓ 외움이 돼요. <b>1/3, 2/3</b>은 익히는 중이고, 진도율에도 조금씩 반영돼요.</p>' +
-      '<div class="btns" style="margin-top:12px">' + (left ? '<button class="btn" data-act="mustreview">못 외운 필수 ' + left + "개 점검 시작</button>" : '<button class="btn" data-act="mustreview">필수 전체 다시 점검</button>') +
+      '<div class="btns" style="margin-top:12px">' + (left ? '<button class="btn" data-act="mustreview">못 외운 필수 점검 (' + Math.min(20, left) + "개씩)</button>" : '<button class="btn" data-act="mustreview">필수 다시 점검 (20개씩)</button>') +
       '<button class="btn soft" data-act="listenfrom" data-v="must">▶ 필수만 틀어놓기</button></div></div>' +
       '<div class="seg">' + [["todo", "못 외움 " + left], ["done", "외움 " + done], ["all", "전체 " + all.length]].map(function (x) { return '<button class="' + (M.f === x[0] ? "on" : "") + '" data-act="mustf" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       '<label class="toggle"><input type="checkbox" data-act="musthide"' + (M.hide ? " checked" : "") + '> 영어 가리고 스스로 점검하기</label>' +
@@ -838,7 +840,7 @@
       '<div class="chips center"><button class="chip" data-act="play" data-id="' + p.id + '">▶ 다시 듣기</button>' + loopBtn(p.id) + '<button class="chip" data-act="slow" data-id="' + p.id + '">천천히</button></div></div>' +
       '<div class="dock"><div class="btns three"><button class="btn grade bad" data-act="grade" data-g="0">몰라요<small>바로 집중 암기</small></button><button class="btn grade mid" data-act="grade" data-g="1">헷갈려요<small>내일 다시</small></button><button class="btn grade ok" data-act="grade" data-g="2">알아요<small>' + nextLabel(p.id) + "</small></button></div></div>";
   }
-  function nextLabel(id) { var c = S.cards[id]; var b = Math.min(c && c.ng >= 2 ? 3 : 5, (c ? c.box : 0) + 1); return INTERVAL[b] + "일 뒤"; }
+  function nextLabel(id) { var c = S.cards[id]; if (c && c.due > dayNum()) return dayWord(c.due - dayNum()) + " 확인"; var b = Math.min(c && c.ng >= 2 ? 3 : 5, (c ? c.box : 0) + 1); return dayWord(INTERVAL[b]); }
 
   /* ================= 집중 암기 =================
    * 1 듣고 이해(3번 듣기 + 패턴 연결) → 2 끊어서 쌓기 → 3 빈칸 채우기 → 4 첫 글자만 보고 → 5 한국어만 보고 떠올리기 */
@@ -949,7 +951,8 @@
     ["VIP 모시기", ["Welcome, Mr. Lopez. I'm {ME} from LG U+. I'll be looking after you today.", "Let me take you to our meeting room.", "Would you like coffee or tea?", "{VP} will be with you shortly.", "Mr. Lopez, this is {VP}, our Executive Vice President.", "In the meantime, may I show you around our booth?", "Let me walk you out."]],
     ["부사장님 의전", ["Let me introduce {VP}, our Executive Vice President and head of our B2B business.", "Sorry to keep you waiting. {VP} is running a few minutes late.", "{VP} will speak in Korean, and our interpreter will translate.", "I'm sorry to interrupt, but we need to wrap up in five minutes.", "I'm afraid we have to leave for our next meeting.", "I'm very sorry, but {VP}'s schedule has changed.", "We're stuck in traffic. We'll be about ten minutes late.", "Hello, we're from LG U+. We have a meeting at ten with Ms. Garcia.", "Let me call our interpreter."]],
     ["부스", ["Hi, welcome to LG U+!", "Let me check. Please wait here for a moment.", "One of our specialists will walk you through it.", "May I scan your badge?", "Could you leave your business card? We'll follow up with you.", "I'm sorry, I can't comment on that.", "The screen isn't working. Could you take a look?"]],
-    ["이동", ["To Fira Gran Via, please.", "Please take me to this address.", "How long will it take?", "Where's the nearest restroom?"]],
+    ["이동", ["To Fira Gran Via, please.", "Please take me to this address.", "How long will it take?", "Where is Hall {HALL}?", "Could you call a taxi for us?", "Please wait here. We'll be back in ten minutes.", "Excuse me, could we get through, please?", "Where's the nearest restroom?"]],
+    ["공항·호텔", ["I'm here on business, for MWC.", "Five days. I'm staying at this hotel.", "We're checking in for {VP}. The reservation is under LG U+.", "Where can I pick up my MWC badge?", "We'd like to check out, please.", "Could I get an invoice with our company name on it?", "To the airport, please. Terminal 1.", "We'd like to check in for our flight to Seoul."]],
     ["긴급", ["Please help me.", "My wallet was stolen.", "I need a doctor.", "Please call an ambulance.", "I lost my badge.", "{VP} isn't feeling well. Is there a doctor nearby?"]]
   ];
 
@@ -996,7 +999,7 @@
         '<ul class="g-list"><li><b>평소에 틀어두기</b> (추천): 영업 대화를 영어로만 듣고, 바로 뜻과 함께 한 번 더</li><li><b>운전·이동</b>: 여러 나라 억양으로, 손 안 대고</li><li><b>잠잘 때</b>: 작고 느리게, 타이머로 자동 종료</li><li><b>한→영 퀴즈</b>: 뜻을 듣고 3초 안에 영어 떠올리기</li></ul>' +
         '<p class="muted">홈 화면 맨 위 🎧 버튼 하나면 바로 시작돼요.</p>' },
       { ic: "💬", t: "문장과 대화", b: "<p><b>상황별 문장</b> " + ALL.length + "개, <b>상황 대화</b> " + DLG.length + "개가 있어요.</p>" +
-        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li><b>🧩 뜻 풀이</b>는 문장을 덩어리로 나눠 왜 그런 뜻인지 보여줘요. 복습 정답 화면에 항상 나와요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li><li>공부하다 언제든 오른쪽 위 <b>그만하기</b>를 누르면 저장돼요. 홈에서 <b>이어서</b>를 누르면 멈춘 곳부터 해요</li></ul>" },
+        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li><b>🧩 뜻 풀이</b>는 문장을 덩어리로 나눠 왜 그런 뜻인지 보여줘요. 복습 정답 화면에 항상 나와요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li><li>공부하다 언제든 오른쪽 위 <b>그만하기</b>를 누르면 저장돼요. 홈에서 <b>이어서</b>를 누르면 멈춘 곳부터 해요</li><li>출장 전에 <b>설정 → 음성 미리 받기</b>를 해 두면 전시장 와이파이가 끊겨도 소리가 나와요</li></ul>" },
       { ic: "📱", t: "행사 당일엔 현장 카드", b: "<p>말이 안 나오면 <b>현장 카드</b>를 누르세요. 큰 글씨로 화면에 뜨고 소리도 같이 나와요. 휴대폰을 상대에게 보여주면 돼요.</p>" +
         '<div class="g-demo card">' + gBtn("", "Could you speak a little more slowly, please?", "조금만 천천히 말씀해 주시겠어요?") + "</div>" +
         '<p class="muted">못 알아들었을 때, VIP 모시기, 부사장님 의전, 이동, 긴급 상황별로 모아 뒀어요.</p>' },
@@ -1059,7 +1062,7 @@
     var en = voices.filter(function (v) { return /^en/i.test(v.lang); }), ko = voices.filter(function (v) { return /^ko/i.test(v.lang); });
     function opts(list, cur) { return '<option value="">자동 선택</option>' + list.map(function (v) { return '<option' + (v.name === cur ? " selected" : "") + ' value="' + esc(v.name) + '">' + esc(v.name + " (" + v.lang + ")") + "</option>"; }).join(""); }
     var th = curTheme();
-    return top("설정") + installCard(true) + '<div class="card btns"><h2>사용법</h2><button class="btn soft" data-act="guide">사용법 다시 보기</button></div>' +
+    return top("설정") + installCard(true) + offCard() + '<div class="card btns"><h2>사용법</h2><button class="btn soft" data-act="guide">사용법 다시 보기</button></div>' +
       '<div class="card btns"><h2>화면 색</h2><div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (th === t[0] ? " on" : "") + '" data-act="theme" data-v="' + t[0] + '"><span class="sw" style="background:' + t[2] + '"></span>' + t[1] + "</button>"; }).join("") + "</div></div>" +
       '<div class="card btns"><h2>공부 분량</h2><div class="field"><label for="s-new">하루 새 문장 수</label><select id="s-new">' + [5, 8, 12, 15, 20, 30].map(function (n) { return "<option" + (n === st.newPerDay ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></div>" +
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
@@ -1074,6 +1077,61 @@
       '<div class="card btns"><h2>기기 목소리</h2><p class="small muted" style="margin:0">음성 파일을 못 불러올 때만 써요.</p><div class="field"><label for="s-env">영어</label><select id="s-env">' + opts(en, st.enVoice) + '</select></div><div class="field"><label for="s-kov">한국어</label><select id="s-kov">' + opts(ko, st.koVoice) + "</select></div></div>" +
       '<div class="btns"><button class="btn" data-act="savesettings">저장</button><button class="btn gray" data-act="lock">잠그기</button><button class="btn gray" data-act="reset">학습 기록 초기화</button></div>';
   }
+  /* ================= 전시장 대비: 음성 미리 받기 ================= */
+  var OFF = { run: false, have: null, total: 0, fail: 0 };
+  function audioFiles() {
+    var s = {};
+    (function w(o) { for (var k in o) { var v = o[k]; if (typeof v === "string") s[v] = 1; else if (v && typeof v === "object") w(v); } })(MAN || {});
+    return Object.keys(s);
+  }
+  function offCheck() {
+    if (!window.caches || !MAN) return Promise.resolve();
+    var files = audioFiles();
+    return caches.open("mwc-audio").then(function (c) { return c.keys(); }).then(function (keys) {
+      var got = {}; keys.forEach(function (k) { var m = k.url.match(/audio\/(x\/[^?]+)$/); if (m) got[m[1]] = 1; });
+      OFF.total = files.length; OFF.have = files.filter(function (f) { return got[f]; }).length;
+    }).catch(function () {});
+  }
+  function offText() {
+    if (!window.caches) return "이 브라우저는 미리 받기를 지원하지 않아요.";
+    if (OFF.have === null) return "확인하는 중이에요…";
+    if (OFF.run) return "받는 중 " + OFF.have + " / " + OFF.total + " (" + Math.round(OFF.have / OFF.total * 100) + "%) · 화면을 켜 두세요";
+    if (OFF.have >= OFF.total) return "✓ 모든 음성을 받아 뒀어요. 인터넷이 없어도 들려요.";
+    return OFF.have + " / " + OFF.total + "개 받아 둠" + (OFF.fail ? " · " + OFF.fail + "개 실패, 다시 눌러 주세요" : "");
+  }
+  function offCard() {
+    if (OFF.have === null) offCheck().then(function () { var el = document.getElementById("off-st"); if (el) el.textContent = offText(); else if (route().name === "settings") render(); });
+    var done = OFF.have !== null && OFF.have >= OFF.total;
+    return '<div class="card btns"><h2>📶 전시장 대비 · 음성 미리 받기</h2><p class="small muted" style="margin:0">전시장 와이파이는 자주 끊겨요. 출장 전에 와이파이에서 한 번 받아 두면 인터넷 없이도 모든 문장과 대화가 들려요. (약 60MB)</p>' +
+      '<p class="small" id="off-st" style="margin:0">' + esc(offText()) + "</p>" +
+      (done ? "" : '<button class="btn soft" data-act="offdl"' + (OFF.run ? " disabled" : "") + ">" + (OFF.run ? "받는 중…" : OFF.have ? "남은 음성 받기" : "모든 음성 받기") + "</button>") + "</div>";
+  }
+  function offDownload() {
+    if (OFF.run || !window.caches || !MAN) return;
+    OFF.run = true; OFF.fail = 0;
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    var files = audioFiles(), cache;
+    function upd() { var el = document.getElementById("off-st"); if (el) el.textContent = offText(); }
+    caches.open("mwc-audio").then(function (c) {
+      cache = c; return c.keys();
+    }).then(function (keys) {
+      var got = {}; keys.forEach(function (k) { var m = k.url.match(/audio\/(x\/[^?]+)$/); if (m) got[m[1]] = 1; });
+      var todo = files.filter(function (f) { return !got[f]; }), i = 0;
+      OFF.total = files.length; OFF.have = files.length - todo.length; upd(); render();
+      function worker() {
+        if (i >= todo.length) return Promise.resolve();
+        var f = todo[i++];
+        return fetch("audio/" + f).then(function (r) { if (!r.ok) throw 0; return cache.put("audio/" + f, r); })
+          .then(function () { OFF.have++; }, function () { OFF.fail++; }).then(function () { if (OFF.have % 10 === 0) upd(); return worker(); });
+      }
+      return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]);
+    }).then(function () {
+      OFF.run = false; log("음성 미리 받기", "", OFF.have + "/" + OFF.total);
+      toast(OFF.fail ? OFF.fail + "개를 못 받았어요. 다시 눌러 주세요" : "모든 음성을 받아 뒀어요");
+      if (route().name === "settings") render();
+    }).catch(function () { OFF.run = false; toast("받기에 실패했어요. 인터넷을 확인해 주세요"); render(); });
+  }
+
   /* ================= 구글 시트 연결 안내 ================= */
   var SH = { code: "", msg: "", ok: false };
   function loadSheetCode() {
@@ -1188,9 +1246,10 @@
       case "reveal": R.shown = true; render(); playOne(R.queue[0], S.cards[R.queue[0]] ? "en" : "triple"); break;
       case "grade":
         var g = +b.dataset.g, cur = R.queue.shift();
-        var before = stepOf(cur);
+        var before = stepOf(cur), early = S.cards[cur] && S.cards[cur].due > dayNum();
         grade(cur, g); R.shown = false; R.resumed = false; stopAll();
-        if (g === 2) { var af = stepOf(cur); toast(af >= 3 && before < 3 ? "🎉 외웠어요! 진도율에 반영됐어요" : af < 3 ? "좋아요 · 외움 " + af + "/3 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 한 번 더 확인" : "외움 유지 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 확인"); }
+        if (g === 2 && early) toast("좋아요 · 외움 " + stepOf(cur) + "/3 그대로 · " + dayWord(S.cards[cur].due - dayNum()) + " 확인하면 올라가요");
+        else if (g === 2) { var af = stepOf(cur); toast(af >= 3 && before < 3 ? "🎉 외웠어요! 진도율에 반영됐어요" : af < 3 ? "좋아요 · 외움 " + af + "/3 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 한 번 더 확인" : "외움 유지 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 확인"); }
         if (g === 0) { // 몰라요: 4문장 뒤에 다시 나오고, 지금 바로 집중 암기
           R.queue.splice(Math.min(4, R.queue.length), 0, cur); R.total = Math.max(R.total, R.done + R.queue.length);
           saveRev(); startDrill(cur, "review"); lastRoute = "drill"; location.hash = "drill/" + cur;
@@ -1240,6 +1299,7 @@
       case "theme": applyTheme(b.dataset.v); render(); break;
       case "catf": CATF = b.dataset.v; render(); break;
       case "sheetconnect": sheetConnect(); break;
+      case "offdl": offDownload(); break;
       case "sheetcopy":
         loadSheetCode().then(function (t) {
           return navigator.clipboard.writeText(t).then(function () { toast("코드를 복사했어요. 2단계로 가세요"); });
@@ -1249,8 +1309,12 @@
       case "musthide": M.hide = b.checked; M.open = {}; render(); break;
       case "mtap": M.open[id] = true; playOne(id); if (M.hide) render(); break;
       case "mustreview":
+        // 익히는 중(확인할 날이 된 것 먼저) → 아직 안 본 것 순서로 20개씩
         var mq = mustIds(true); if (!mq.length) mq = mustIds(false);
-        mq.sort(function (x, y) { var cx = S.cards[x], cy = S.cards[y]; return (cx ? cx.box : -1) - (cy ? cy.box : -1); });
+        var nd = dayNum();
+        function mk(x) { var c = S.cards[x]; return !c ? 2 : c.due <= nd ? 0 : 1; }
+        mq.sort(function (x, y) { return mk(x) - mk(y) || BY_ID[x].order - BY_ID[y].order; });
+        mq = mq.slice(0, 20);
         R = { queue: mq, total: mq.length, shown: false, done: 0, extra: true, title: "필수 점검", keep: true };
         log("필수 점검", "", mq.length + "개"); go("review"); break;
       case "gnext": GUIDE_I++; render(); window.scrollTo(0, 0); break;
