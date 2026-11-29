@@ -1,5 +1,5 @@
 /* 전시장 와이파이가 약할 때를 대비한 오프라인 캐시. 인터넷이 되면 항상 최신 파일을 먼저 받아요. */
-var CACHE = "mwc-en-v4";
+var CACHE = "mwc-en-v5";
 var FILES = ["./", "index.html", "style.css", "app.js", "common.js", "data.js", "config.js", "manifest.json", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png", "audio/manifest.json",
   "audio/silence-0.5.mp3", "audio/silence-1.mp3", "audio/silence-2.mp3", "audio/silence-3.mp3", "audio/silence-5.mp3", "audio/silence-8.mp3"];
 self.addEventListener("install", function (e) {

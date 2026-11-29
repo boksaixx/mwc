@@ -4,7 +4,7 @@
 window.MWC_CONFIG = {
   initialPin: "8080",
   eventDate: "2027-03-01",     // MWC 시작일 (공식 일정 확인 후 수정)
-  sheetUrl: "",                // 구글 시트 Apps Script 웹 앱 주소
+  sheetUrl: "https://script.google.com/macros/s/AKfycbyDHULSzY3ReuWKyaElK1KsptloaLGGHHB_OrOecBercQ2XBzbgfMQ7PK091o8Coi8OFw/exec",                // 구글 시트 Apps Script 웹 앱 주소
 
   vpEn: "Mr. Kim",             // 부사장님 영어 호칭 (김홍근 부사장님)
   vpFull: "Mr. Hong-geun Kim", // 처음 소개할 때 쓰는 전체 이름 (명함 영문 표기와 맞추기)

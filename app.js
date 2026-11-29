@@ -21,6 +21,10 @@
   S.daily = S.daily || {};
   S.queue = S.queue || [];
   S.device = S.device || ("d" + Math.random().toString(36).slice(2, 8));
+  S.starU = S.starU || {};      // 즐겨찾기 바꾼 시각 (동기화용)
+  S.other = S.other || {};      // 다른 기기의 하루 공부량 {기기: daily}
+  S.resetAt = S.resetAt || 0;
+  S.sync = S.sync || { at: 0, ok: null };
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function sheetUrl() { return S.settings.sheetUrl || CFG.sheetUrl; }
   function eventDate() { return S.settings.eventDate || CFG.eventDate; }
@@ -113,11 +117,19 @@
   function dayNum(s) { var p = (s || today()).split("-"); return Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
   function dateOf(n) { var d = new Date(n * 86400000); return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate()); }
   function dToday() { var t = today(); S.daily[t] = S.daily[t] || { new: 0, reviews: 0, listenSec: 0, drills: 0 }; return S.daily[t]; }
+  /* 모든 기기 합계 (이 기기 + 동기화된 다른 기기) */
+  function dayAll(t) {
+    var r = { new: 0, reviews: 0, listenSec: 0, drills: 0 };
+    [S.daily[t]].concat(Object.keys(S.other).map(function (k) { return S.other[k][t]; })).forEach(function (d) {
+      if (d) for (var k in r) r[k] += d[k] || 0;
+    });
+    return r;
+  }
   function dayDone(d) { return d && (d.reviews >= 5 || d.listenSec >= 600); }
   function streak() {
     var n = dayNum(), s = 0;
-    if (!dayDone(S.daily[dateOf(n)])) n--; // 오늘 아직 안 했어도 어제까지 이어지면 유지
-    while (dayDone(S.daily[dateOf(n)])) { s++; n--; }
+    if (!dayDone(dayAll(dateOf(n)))) n--; // 오늘 아직 안 했어도 어제까지 이어지면 유지
+    while (dayDone(dayAll(dateOf(n)))) { s++; n--; }
     return s;
   }
   function stage() {
@@ -143,7 +155,7 @@
       return ka - kb || rank(a) - rank(b) || a.pri - b.pri || a.order - b.order;
     });
   }
-  function newLeftToday() { return Math.max(0, S.settings.newPerDay - dToday().new); }
+  function newLeftToday() { return Math.max(0, S.settings.newPerDay - dayAll(today()).new); }
   function grade(id, g) {
     var c = S.cards[id], isNew = !c, n = dayNum();
     c = c || { box: 0, due: 0, seen: 0, ok: 0, ng: 0 };
@@ -151,9 +163,9 @@
     if (g === 0) { c.box = 0; c.due = n; c.ng++; }
     else if (g === 1) { c.box = Math.max(1, Math.min(c.box, 2)); c.due = n + 1; }
     else { c.box = Math.min(c.ng >= 2 ? 3 : 5, c.box + 1); c.due = n + INTERVAL[c.box]; c.ok++; } // 여러 번 틀린 문장은 간격을 짧게
-    S.cards[id] = c;
+    c.u = Date.now(); S.cards[id] = c;
     var d = dToday(); if (isNew) d.new++; d.reviews++;
-    save();
+    save(); syncSoon();
     log("복습", id, ["몰라요", "헷갈려요", "알아요"][g], c.box);
   }
 
@@ -175,7 +187,82 @@
       .then(function () { S.queue = S.queue.slice(batch.length); save(); if (S.queue.length) scheduleFlush(); return true; })
       .catch(function () { return false; });
   }
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") flush(); });
+  /* ================= 기기 간 동기화 =================
+   * 구글 시트(Apps Script)에 진도 전체를 저장해 두고, 앱을 열 때·공부한 뒤에 받아서 합쳐요.
+   * 문장별로 더 최근에 공부한 기록이 이겨요. 하루 공부량은 기기별로 따로 저장해서 합계를 보여 줘요. */
+  var syncTimer = null, syncing = null;
+  function syncSoon() { if (!sheetUrl()) return; clearTimeout(syncTimer); syncTimer = setTimeout(function () { syncNow(); }, 4000); }
+  function cardNewer(a, b) { // a 가 b 보다 최신이면 true
+    if (!b) return true; if (!a) return false;
+    if ((a.u || 0) !== (b.u || 0)) return (a.u || 0) > (b.u || 0);
+    return (a.seen || 0) > (b.seen || 0) || ((a.seen || 0) === (b.seen || 0) && (a.last || 0) > (b.last || 0));
+  }
+  function mergeRemote(R2) {
+    var changed = false;
+    if (!R2 || R2.ver !== DATA.version) return false;
+    var rs = Math.max(S.resetAt || 0, R2.resetAt || 0);
+    if (rs > (S.resetAt || 0)) { // 다른 기기에서 초기화
+      Object.keys(S.cards).forEach(function (id) { if ((S.cards[id].u || 0) < rs) { delete S.cards[id]; changed = true; } });
+      S.daily = {}; S.other = {}; S.resetAt = rs;
+    }
+    Object.keys(R2.cards || {}).forEach(function (id) {
+      var rc = R2.cards[id];
+      if ((rc.u || 0) < rs || !BY_ID[id]) return;
+      if (cardNewer(rc, S.cards[id])) { S.cards[id] = rc; changed = true; }
+    });
+    Object.keys(R2.starU || {}).forEach(function (id) {
+      if ((R2.starU[id] || 0) > (S.starU[id] || 0)) {
+        S.starU[id] = R2.starU[id];
+        if (R2.stars && R2.stars[id]) S.stars[id] = true; else delete S.stars[id];
+        changed = true;
+      }
+    });
+    Object.keys(R2.stars || {}).forEach(function (id) { if (!S.stars[id] && !S.starU[id]) { S.stars[id] = true; changed = true; } });
+    Object.keys(R2.daily || {}).forEach(function (dev) { if (dev !== S.device) { S.other[dev] = R2.daily[dev]; changed = true; } });
+    if (R2.settings && (R2.settings.u || 0) > (S.settings.u || 0)) {
+      ["newPerDay", "eventDate", "mode", "speed", "u"].forEach(function (k) { if (k in R2.settings) S.settings[k] = R2.settings[k]; });
+      changed = true;
+    }
+    return changed;
+  }
+  function packState() {
+    var daily = {}; Object.keys(S.other).forEach(function (k) { daily[k] = S.other[k]; });
+    var keep = {}, cut = dateOf(dayNum() - 120); // 오래된 날짜는 빼서 가볍게
+    Object.keys(S.daily).forEach(function (t) { if (t >= cut) keep[t] = S.daily[t]; });
+    daily[S.device] = keep;
+    return { ver: DATA.version, at: Date.now(), by: S.device, resetAt: S.resetAt, cards: S.cards, stars: S.stars, starU: S.starU, daily: daily,
+      settings: { newPerDay: S.settings.newPerDay, eventDate: S.settings.eventDate, mode: S.settings.mode, speed: S.settings.speed, u: S.settings.u || 0 } };
+  }
+  function syncNow(force) {
+    var url = sheetUrl();
+    if (!url || !navigator.onLine) return Promise.resolve("off");
+    if (syncing) return syncing;
+    clearTimeout(syncTimer);
+    syncing = fetch(url + (url.indexOf("?") < 0 ? "?" : "&") + "action=pull&t=" + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) throw new Error("bad");
+      if (!j.sync) { var was = S.sync.ok; S.sync.ok = "old"; save(); if (was !== "old") softRender(); return "old"; }
+      var changed = mergeRemote(j.state);
+      save();
+      return fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "sync", state: packState() }) }).then(function () {
+        S.sync.at = Date.now(); S.sync.ok = "ok"; save();
+        if (changed) softRender();
+        return "ok";
+      });
+    }).catch(function () { S.sync.ok = "fail"; save(); return "fail"; }).then(function (r) { syncing = null; return r; });
+    return syncing;
+  }
+  function softRender() { // 공부 중인 화면은 건드리지 않아요
+    if (!unlocked) return;
+    var n = route().name;
+    if (["home", "cats", "cat", "must", "starred", "settings", "plan", "sheet"].indexOf(n) >= 0) render();
+  }
+  function syncAgo() {
+    if (!S.sync.at) return "아직 안 했어요";
+    var m = Math.round((Date.now() - S.sync.at) / 60000);
+    return m < 1 ? "방금" : m < 60 ? m + "분 전" : Math.round(m / 60) < 24 ? Math.round(m / 60) + "시간 전" : Math.round(m / 1440) + "일 전";
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { flush(); if (syncTimer) syncNow(); } else if (unlocked) syncNow(); });
+  setInterval(function () { if (unlocked && document.visibilityState === "visible") syncNow(); }, 120000);
   window.addEventListener("online", scheduleFlush);
 
   /* ================= 소리 =================
@@ -395,7 +482,7 @@
     L.on = false; L.phase = "";
     stopAll(); keepAwake(false);
     var sec = Math.round((Date.now() - L.startedAt) / 1000);
-    dToday().listenSec += sec; save();
+    dToday().listenSec += sec; save(); syncSoon();
     if (sec > 15) log("듣기", "", srcName(L.src) + " · " + MODES[S.settings.mode].name, Math.round(sec / 6) / 10 + "분 / " + L.count + "문장");
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
   }
@@ -464,7 +551,7 @@
   function pressPin(k) {
     if (k === "⌫") pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
     if (pinBuf.length === 4) {
-      if (pinOk(pinBuf)) { try { localStorage.setItem("mwc-unlocked", String(Date.now())); } catch (e) {} pinBuf = ""; unlocked = true; log("접속", "", "잠금 해제"); render(); return; }
+      if (pinOk(pinBuf)) { try { localStorage.setItem("mwc-unlocked", String(Date.now())); } catch (e) {} pinBuf = ""; unlocked = true; log("접속", "", "잠금 해제"); render(); syncNow(); return; }
       render(); var d = document.getElementById("dots"); if (d) d.classList.add("shake"); pinBuf = ""; setTimeout(render, 400); return;
     }
     render();
@@ -474,7 +561,7 @@
   var CHEERS = ["오늘도 30분이면 충분해요", "매일 조금씩이 가장 빨라요", "어제보다 한 문장 더", "현장에서 웃으며 말하는 날을 위해", "포기하지 않으면 반드시 돼요"];
   function viewHome() {
     var days = dayNum(eventDate()) - dayNum();
-    var st = stage(), sk = streak(), d = dToday();
+    var st = stage(), sk = streak(), d = dayAll(today());
     var due = dueList().length, nl = Math.min(newLeftToday(), newList().length), todo = due + nl;
     var weak = weakList().length;
     var mustAll = ALL.filter(function (p) { return p.pri === 1; });
@@ -488,7 +575,7 @@
     return '<div class="home"><section class="col">' +
       '<div><p class="eyebrow">' + (days > 0 ? "MWC D-" + days : days === 0 ? "오늘 MWC 개막" : "MWC 현장") + (sk ? ' · <span class="fire">🔥 ' + sk + "일 연속</span>" : "") + '</p>' +
       '<p class="hero-title">' + esc(CFG.meEn) + "님, " + CHEERS[dayNum() % CHEERS.length] + "</p></div>" +
-      installCard(false) +
+      installCard(false) + syncBanner() +
       '<div class="card goals"><h2>오늘의 목표</h2>' + goals + "</div>" +
       '<button class="card stage" data-go="plan"><span class="stage-top"><span class="pill">' + (st.idx + 1) + "/" + DATA.plan.length + "단계</span><b>" + esc(st.title) + '</b><span class="chev">›</span></span>' +
       '<span class="muted small">' + esc(st.goal) + (st.idx < DATA.plan.length - 1 ? " · " + mmdd(st.until) + "까지" : "") + "</span></button>" +
@@ -508,6 +595,11 @@
       menuRow("settings", "⚙", "설정", "화면 색, 비밀번호, 앱 설치, 하루 분량") +
       menuRow("guide", "?", "사용법", "처음이라면 1분만 보세요") +
       "</div></div>";
+  }
+  function syncBanner() {
+    if (!sheetUrl()) return "";
+    if (S.sync.ok === "old") return '<button class="card sync-bn warn" data-go="sheet"><b>🔄 기기 동기화 켜기</b><span>시트 코드를 한 번만 업데이트하면 휴대폰·PC·탭 진도가 같아져요 ›</span></button>';
+    return "";
   }
   function goalRow(done, t, s, h, btn) {
     return '<div class="goal' + (done ? " done" : "") + '"><span class="check" aria-hidden="true">' + (done ? "✓" : "") + '</span><span class="tx"><b>' + esc(t) + "</b><span>" + esc(s) + '</span></span><button class="mini" data-go="' + h + '">' + btn + "</button></div>";
@@ -862,7 +954,8 @@
       '<div class="field"><label for="s-date">MWC 시작일</label><input id="s-date" type="date" value="' + esc(eventDate()) + '"></div></div>' +
       '<div class="card"><h2>문장에 들어가는 이름</h2><p class="small muted" style="margin:6px 0 0">부사장님: ' + esc(CFG.vpEn) + " (" + esc(CFG.vpKo) + ")<br>내 이름: " + esc(CFG.meEn) + "<br>부스: Hall " + esc(CFG.hall) + "<br>바꾸려면 Claude에게 알려 주세요. 문장과 음성이 같이 바뀌어요.</p></div>" +
       '<div class="card btns"><h2>구글 시트 기록</h2><p class="small muted" style="margin:0">' + (sheetUrl() ? "연결되어 있어요." + (st.sheetLink ? ' <a href="' + esc(st.sheetLink) + '" target="_blank" rel="noopener">시트 열기</a>' : "") : "아직 연결 전이에요. 복습·듣기 기록을 내 구글 시트에 쌓아요.") + "</p>" +
-      '<button class="btn" data-go="sheet">' + (sheetUrl() ? "연결 방법 다시 보기" : "구글 시트 연결하기 (5분)") + "</button>" +
+      (sheetUrl() ? '<div class="sync-row"><span><b>기기 동기화</b><br><span class="small muted">' + (S.sync.ok === "old" ? "시트 코드 업데이트가 필요해요" : S.sync.ok === "fail" ? "마지막 시도 실패 · " + syncAgo() : "마지막 동기화 " + syncAgo()) + '</span></span><button class="mini" data-act="syncnow">지금 맞추기</button></div>' : "") +
+      '<button class="btn soft" data-go="sheet">' + (sheetUrl() ? (S.sync.ok === "old" ? "동기화 켜는 방법 보기" : "연결 방법 다시 보기") : "구글 시트 연결하기 (5분)") + "</button>" +
       '<div class="field"><label for="s-sheet">연결 주소</label><input id="s-sheet" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(st.sheetUrl || CFG.sheetUrl) + '"></div>' +
       '<button class="btn soft" data-act="testsheet">연결 테스트</button><p class="small muted" style="margin:0">아직 못 보낸 기록: ' + S.queue.length + "개</p></div>" +
       '<div class="card btns"><h2>비밀번호 바꾸기</h2><div class="field"><label for="s-pin">새 비밀번호 (숫자 4자리)</label><input id="s-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div>' +
@@ -881,6 +974,7 @@
     function step(n, t, body) { return '<div class="card sstep"><div class="sn">' + n + '</div><div class="sb"><b>' + t + "</b>" + body + "</div></div>"; }
     return top("구글 시트 연결") +
       '<p class="muted" style="margin:0">한 번만 하면 돼요. <b>PC에서</b> 크롬으로 하는 게 가장 쉬워요. 구글에 로그인된 상태로 시작하세요.</p>' +
+      (S.sync.ok === "old" ? updateGuide() : "") +
       (cur && SH.ok ? '<div class="card ok-card"><b>✓ 연결됐어요</b>' + (st.sheetLink ? '<a class="btn soft" href="' + esc(st.sheetLink) + '" target="_blank" rel="noopener">내 구글 시트 열기</a>' : "") + "</div>" : "") +
       step(1, "코드 복사하기", '<span>아래 버튼을 누르면 연결용 코드가 복사돼요.</span><button class="btn soft" data-act="sheetcopy">코드 복사</button>' +
         (SH.showCode ? '<textarea class="codebox" readonly>' + esc(SH.code) + "</textarea><span class=\"small muted\">복사가 안 되면 위 칸을 길게 눌러 전체 선택 후 복사하세요.</span>" : "")) +
@@ -892,6 +986,13 @@
         '<button class="btn" data-act="sheetconnect">연결하기</button>' + (SH.msg ? '<p class="small ' + (SH.ok ? "good-tx" : "bad-tx") + '" style="margin:0">' + esc(SH.msg) + "</p>" : "")) +
       '<p class="small muted" style="margin:0">연결되면 내 구글 드라이브에 "MWC 영어 학습기록" 시트가 생기고, 복습·듣기 기록이 한 줄씩 쌓여요. 이 주소를 Claude에게 보내 주시면 휴대폰, 폴드, 탭 모든 기기에 한 번에 적용해 드려요.</p>';
   }
+  function updateGuide() {
+    return '<div class="card upd"><h2>🔄 기기 동기화 켜기 (한 번만, 3분)</h2><p class="small muted" style="margin:0">시트 연결은 잘 되고 있어요. 휴대폰·PC·탭 진도를 맞추려면 Apps Script 코드만 새것으로 바꾸면 돼요. 주소는 그대로예요. <b>PC</b>에서 하세요.</p>' +
+      '<ol class="slist"><li>아래 <b>새 코드 복사</b></li><li><b>내 Apps Script 열기</b> → 지난번 만든 프로젝트(제목 없는 프로젝트) 클릭</li><li>원래 코드를 <b>모두 지우고</b> 붙여넣기 → 💾 저장(Ctrl+S)</li><li>오른쪽 위 <b>배포 → 배포 관리</b></li><li>✏️ 연필(수정) → 버전: <b>새 버전</b> → <b>배포</b></li><li>권한을 다시 물으면 지난번처럼 <b>허용</b></li><li>이 앱으로 돌아와 <b>동기화 확인</b></li></ol>' +
+      '<button class="btn soft" data-act="sheetcopy">새 코드 복사</button>' + (SH.showCode ? '<textarea class="codebox" readonly>' + esc(SH.code) + "</textarea>" : "") +
+      '<a class="btn soft" href="https://script.google.com/home" target="_blank" rel="noopener">내 Apps Script 열기</a>' +
+      '<button class="btn" data-act="syncnow">동기화 확인</button></div>';
+  }
   function sheetConnect() {
     var el = document.getElementById("s-sheet2"), u = el ? el.value.trim() : "";
     if (!/^https:\/\/script\.google(usercontent)?\.com\/.+/.test(u)) { SH.ok = false; SH.msg = "주소가 맞지 않아요. https://script.google.com/macros/s/ 로 시작하는 웹 앱 URL을 넣어 주세요."; render(); return; }
@@ -902,7 +1003,7 @@
       if (!j || !j.ok) throw new Error("bad");
       SH.ok = true; SH.msg = "연결됐어요! 지금부터 기록이 시트에 쌓여요.";
       if (j.sheet) S.settings.sheetLink = j.sheet;
-      save(); log("연결 테스트", "", "OK"); flush(); render();
+      if (!j.sync) S.sync.ok = "old"; save(); log("연결 테스트", "", "OK"); flush(); syncNow().then(render); render();
     }).catch(function () {
       SH.ok = false; SH.msg = "아직 연결이 안 돼요. 3단계에서 '모든 사용자'를 골랐는지, 4단계 권한 허용을 마쳤는지 확인해 주세요. 주소는 저장해 뒀어요.";
       render();
@@ -961,7 +1062,7 @@
       case "play3": playOne(id, "triple"); break;
       case "say": sayText(b.dataset.t, 0.85); break;
       case "star":
-        if (S.stars[id]) delete S.stars[id]; else S.stars[id] = true; save();
+        if (S.stars[id]) delete S.stars[id]; else S.stars[id] = true; S.starU[id] = Date.now(); save(); syncSoon();
         b.classList.toggle("on", !!S.stars[id]); b.textContent = S.stars[id] ? "★" : "☆"; break;
       case "showone": openShow(id); break;
       case "reveal": R.shown = true; render(); playOne(R.queue[0], S.cards[R.queue[0]] ? "en" : "triple"); break;
@@ -980,9 +1081,9 @@
       case "dagain": DR.final = false; DR.step = 0; DR.autoPlayed = -1; render(); break;
       case "ddone":
         var did = DR.ids[DR.i], c = S.cards[did];
-        if (c) { c.box = Math.max(1, c.box); c.due = Math.max(c.due, dayNum() + (DR.from === "review" ? 0 : 1)); c.last = dayNum(); }
-        else S.cards[did] = { box: 1, due: dayNum() + 1, seen: 1, ok: 0, ng: 0, last: dayNum() };
-        dToday().drills++; save(); log("집중 암기", did, "외웠어요");
+        if (c) { c.box = Math.max(1, c.box); c.due = Math.max(c.due, dayNum() + (DR.from === "review" ? 0 : 1)); c.last = dayNum(); c.u = Date.now(); }
+        else S.cards[did] = { box: 1, due: dayNum() + 1, seen: 1, ok: 0, ng: 0, last: dayNum(), u: Date.now() };
+        dToday().drills++; save(); syncSoon(); log("집중 암기", did, "외웠어요");
         if (DR.from === "review") { DR = null; lastRoute = "review"; location.hash = "review"; break; }
         DR.i++; DR.step = 0; DR.final = false; DR.reveal = {}; render();
         break;
@@ -1041,10 +1142,11 @@
         installEvt.userChoice.then(function (r) { if (r.outcome === "accepted") installEvt = null; render(); });
         break;
       case "installhide": try { localStorage.setItem("mwc-install-hide", "1"); } catch (e3) {} toast("설정 화면에서 언제든 설치할 수 있어요"); render(); break;
-      case "savesettings": readSettings(); toast("저장했어요"); go("home"); break;
+      case "savesettings": readSettings(); S.settings.u = Date.now(); save(); syncSoon(); toast("저장했어요"); go("home"); break;
+      case "syncnow": toast("동기화하는 중이에요"); syncNow(true).then(function (r) { toast(r === "ok" ? "모든 기기와 맞췄어요" : r === "old" ? "시트 코드를 한 번 업데이트해야 해요" : "지금은 동기화가 안 돼요. 인터넷을 확인해 주세요"); render(); }); break;
       case "lock": try { localStorage.removeItem("mwc-unlocked"); } catch (e2) {} unlocked = false; listenPause(); render(); break;
       case "reset":
-        if (b.dataset.armed) { S.cards = {}; S.daily = {}; save(); toast("학습 기록을 지웠어요"); go("home"); }
+        if (b.dataset.armed) { S.cards = {}; S.daily = {}; S.other = {}; S.resetAt = Date.now(); save(); syncSoon(); toast("학습 기록을 지웠어요"); go("home"); }
         else { b.dataset.armed = "1"; b.textContent = "한 번 더 누르면 지워져요"; b.classList.add("danger"); }
         break;
     }
@@ -1054,5 +1156,6 @@
   applyTheme(curTheme());
   if (unlocked) log("접속", "", "앱 열기");
   render();
+  if (unlocked) syncNow();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 })();
