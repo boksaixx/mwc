@@ -381,7 +381,7 @@
     repeat: { name: "영어만", desc: "영어만 반복해서 귀에 익히기", seq: ["en", 1, "ac", 1, "sl", 2] }
   };
   var SOURCES = [["mix", "영업 현장 믹스"], ["today", "오늘 배울 문장"], ["weak", "못 외운 문장"], ["must", "필수 ★★★"], ["dlgall", "상황 대화 전체"], ["star", "즐겨찾기"], ["all", "전체 문장"]];
-  var L = { on: false, src: (MODES[S.settings.mode] || {}).src || "today", list: [], idx: 0, startedAt: 0, count: 0, phase: "", endAt: 0, timer: 0, shuffle: false };
+  var L = { on: false, src: (S.lpos && S.lpos.src) || (MODES[S.settings.mode] || {}).src || "today", list: [], idx: (S.lpos && S.lpos.idx) || 0, startedAt: 0, count: 0, phase: "", endAt: 0, timer: 0, shuffle: false };
 
   /* 목록 항목: {type:"p", id} 또는 {type:"d", id, i} */
   /* 영업 현장 믹스: 대화를 영어로만 한 번 → 뜻과 함께 한 번 → 고객이 자주 하는 말 3개. 끝없이 이어져요 */
@@ -496,6 +496,7 @@
         if (!L.on || my !== token) return;
         L.count++; L.idx++;
         if (L.idx >= L.list.length) { L.idx = 0; if (L.shuffle) shuffle(L.list); }
+        S.lpos = { src: L.src, idx: L.idx }; save(); // 다음에 열어도 듣던 곳부터
         next();
       });
     })();
@@ -505,6 +506,7 @@
     L.on = false; L.phase = "";
     stopAll(); keepAwake(false);
     var sec = Math.round((Date.now() - L.startedAt) / 1000);
+    S.lpos = { src: L.src, idx: L.idx };
     dToday().listenSec += sec; save(); syncSoon();
     if (sec > 15) log("듣기", "", srcName(L.src) + " · " + MODES[S.settings.mode].name, Math.round(sec / 6) / 10 + "분 / " + L.count + "문장");
     if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
@@ -562,10 +564,10 @@
     }).join("");
   }
   /* 문장 뜻 풀이: 덩어리별 뜻 + 왜 이런 뜻인지 */
-  var BREAK = window.MWC_BREAK || {};
+  var BKD = window.MWC_BREAK || {};
   var BK_OPEN = {};
   function breakHTML(id, compact) {
-    var b = BREAK[id]; if (!b) return "";
+    var b = BKD[id]; if (!b) return "";
     return '<div class="brk' + (compact ? " compact" : "") + '"><div class="bk-title">🧩 뜻 풀이</div><div class="bk-chunks">' +
       b.c.map(function (x) { return '<span class="bk-c"><b>' + esc(C.fill(x[0], CFG)) + "</b><span>" + esc(C.fill(x[1], CFG)) + "</span></span>"; }).join('<span class="bk-plus">+</span>') + "</div>" +
       (b.t ? '<p class="bk-tip">💡 ' + esc(C.fill(b.t, CFG)) + "</p>" : "") + "</div>";
@@ -607,6 +609,7 @@
   function priBadge(n) { return '<span class="pri p' + n + '">' + PRI_NAME[n] + " " + stars(n) + "</span>"; }
   function toast(msg) { var el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200); }
   function go(h) { if (location.hash === "#" + h) render(); else location.hash = h; }
+  function topPause(title, act) { return '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h1>' + esc(title) + '</h1><button class="pausebtn" data-act="' + act + '">그만하기</button></div>'; }
   function top(title) { return '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h1>' + esc(title) + "</h1></div>"; }
   function nowbarInner() {
     if (!L.on) return "";
@@ -644,10 +647,12 @@
     var mustLearned = mustAll.filter(function (p) { return isLearned(p.id); }).length;
     var pct = Math.round(mustLearned / mustAll.length * 100);
     var lmin = Math.round(d.listenSec / 60);
+    var rv = revLeft(), dl = drillLeft();
     var goals =
-      goalRow(todo === 0 && d.reviews > 0, "오늘 복습", todo ? todo + "개 · 약 " + Math.max(3, Math.round(todo * 0.7)) + "분" : d.reviews ? d.reviews + "개 완료" : "더 연습할 수 있어요", "review", todo ? "시작" : "더 하기") +
+      (rv ? goalRow(false, (rv.title || (rv.extra ? "추가 연습" : "오늘 복습")) + " 이어서", rv.done + "개 했어요 · " + rv.queue.length + "개 남음 · 멈춘 곳부터", "review", "이어서") :
+      goalRow(todo === 0 && d.reviews > 0, "오늘 복습", todo ? todo + "개 · 약 " + Math.max(3, Math.round(todo * 0.7)) + "분" : d.reviews ? d.reviews + "개 완료" : "더 연습할 수 있어요", "review", todo ? "시작" : "더 하기")) +
       goalRow(lmin >= 15, "틀어놓고 듣기 15분", lmin + "분 들었어요 · 이동, 운전, 쉴 때", "listen", "재생") +
-      (weak ? goalRow(false, "못 외운 문장 집중 암기", weak + "개 남았어요", "drill", "시작") : "");
+      (dl ? goalRow(false, "집중 암기 이어서", dl.i + "개 했어요 · " + (dl.ids.length - dl.i) + "개 남음", "drill", "이어서") : weak ? goalRow(false, "못 외운 문장 집중 암기", weak + "개 남았어요", "drill", "시작") : "");
     return '<div class="home"><section class="col">' +
       '<div><p class="eyebrow">' + (days > 0 ? "MWC D-" + days : days === 0 ? "오늘 MWC 개막" : "MWC 현장") + (sk ? ' · <span class="fire">🔥 ' + sk + "일 연속</span>" : "") + '</p>' +
       '<p class="hero-title">' + esc(CFG.meEn) + "님, " + CHEERS[dayNum() % CHEERS.length] + "</p></div>" +
@@ -713,7 +718,7 @@
       (pt ? '<div class="hook"><b>' + esc(pt[1]) + "</b> = " + esc(pt[2]) + "</div>" : "") +
       (BK_OPEN[p.id] ? breakHTML(p.id) : "") +
       '<div class="acts"><button class="chip" data-act="play" data-id="' + p.id + '">▶ 듣기</button>' + loopBtn(p.id) + '<button class="chip" data-act="slow" data-id="' + p.id + '">천천히</button>' +
-      (BREAK[p.id] ? '<button class="chip bk' + (BK_OPEN[p.id] ? " on" : "") + '" data-act="bk" data-id="' + p.id + '">🧩 뜻 풀이</button>' : "") +
+      (BKD[p.id] ? '<button class="chip bk' + (BK_OPEN[p.id] ? " on" : "") + '" data-act="bk" data-id="' + p.id + '">🧩 뜻 풀이</button>' : "") +
       '<button class="chip" data-go="drill/' + p.id + '">외우기</button>' +
       '<button class="chip" data-act="showone" data-id="' + p.id + '">보여주기</button>' +
       '<button class="chip star' + (S.stars[p.id] ? " on" : "") + '" data-act="star" data-id="' + p.id + '" aria-label="즐겨찾기">' + (S.stars[p.id] ? "★" : "☆") + "</button></div></div>";
@@ -784,7 +789,18 @@
 
   /* ================= 복습 ================= */
   var R = null;
+  /* 중간에 그만둬도 오늘 안에는 멈춘 곳부터 이어서 (기기에 저장) */
+  function saveRev() {
+    S.rev = R && R.queue.length ? { date: today(), queue: R.queue.slice(), total: R.total, done: R.done, extra: R.extra, title: R.title || "" } : null;
+    save();
+  }
+  function revLeft() { return S.rev && S.rev.date === today() && S.rev.queue && S.rev.queue.length ? S.rev : null; }
   function startReview() {
+    var rv = revLeft();
+    if (rv) {
+      var qq = rv.queue.filter(function (id) { return BY_ID[id]; });
+      if (qq.length) { R = { queue: qq, total: rv.total, shown: false, done: rv.done, extra: rv.extra, title: rv.title, resumed: rv.done > 0 }; return; }
+    }
     var q = dueList().map(function (p) { return p.id; }).concat(newList().slice(0, newLeftToday()).map(function (p) { return p.id; }));
     var extra = !q.length;
     if (extra) q = ALL.slice().sort(function (a, b) { var ca = S.cards[a.id], cb = S.cards[b.id]; return (ca ? ca.box : 0) - (cb ? cb.box : 0) || a.pri - b.pri; }).slice(0, 10).map(function (p) { return p.id; });
@@ -793,13 +809,14 @@
   function viewReview() {
     if (!R) startReview();
     if (!R.queue.length) {
-      var r = R, sk = streak(); R = null;
+      var r = R, sk = streak(); R = null; S.rev = null; save();
       return top("오늘 복습") + '<div class="flash"><p class="big-emoji" aria-hidden="true">🎉</p><p class="q">' + r.done + '문장 복습 완료!</p><p class="muted">' + (sk > 1 ? sk + "일 연속이에요. 이대로만 가면 돼요." : "내일 다시 보면 훨씬 오래 기억나요.") + "</p></div>" +
         '<div class="btns"><button class="btn" data-act="listenfrom" data-v="today">방금 문장 틀어놓고 듣기</button>' + (weakList().length ? '<button class="btn soft" data-go="drill">못 외운 문장 집중 암기</button>' : "") + '<button class="btn gray" data-go="home">홈으로</button></div>';
     }
     var p = BY_ID[R.queue[0]], c = S.cards[p.id];
     var label = !c ? "새 문장" : c.box === 0 ? "다시 보기" : "복습";
-    var head = top((R.title ? R.title + " " : R.extra ? "추가 연습 " : "오늘 복습 ") + (R.done + 1) + " / " + R.total) + '<div class="bar wide"><i style="width:' + Math.round(R.done / R.total * 100) + '%"></i></div>';
+    var head = topPause((R.title ? R.title + " " : R.extra ? "추가 연습 " : "오늘 복습 ") + (R.done + 1) + " / " + R.total, "pauserev") + '<div class="bar wide"><i style="width:' + Math.round(R.done / R.total * 100) + '%"></i></div>' +
+      (R.resumed ? '<p class="resume-note">지난번 멈춘 곳부터 이어서 해요 · ' + R.done + "개 했어요</p>" : "");
     var pt = patternOf(p.en);
     if (!R.shown) {
       return head + '<div class="flash"><span class="tag">' + label + " · " + esc(p.catName) + "</span>" + priBadge(p.pri) + '<p class="q">' + esc(p.ko) + "</p>" +
@@ -818,7 +835,14 @@
   /* ================= 집중 암기 =================
    * 1 듣고 이해(3번 듣기 + 패턴 연결) → 2 끊어서 쌓기 → 3 빈칸 채우기 → 4 첫 글자만 보고 → 5 한국어만 보고 떠올리기 */
   var DR = null;
+  function saveDrill() {
+    S.drl = DR && !DR.from && DR.ids.length > 1 && DR.i < DR.ids.length ? { date: today(), ids: DR.ids.slice(), i: DR.i } : null;
+    save();
+  }
+  function drillLeft() { return S.drl && S.drl.date === today() && S.drl.i < S.drl.ids.length ? S.drl : null; }
   function startDrill(id, from) {
+    var dl = drillLeft();
+    if (!id && !from && dl) { DR = { ids: dl.ids.filter(function (x) { return BY_ID[x]; }), i: dl.i, step: 0, from: "", reveal: {}, autoPlayed: -1, final: false, resumed: dl.i > 0 }; return; }
     var ids = id ? [id] : weakList().map(function (p) { return p.id; });
     if (!ids.length) ids = ALL.filter(function (p) { var c = S.cards[p.id]; return c && c.box <= 1; }).map(function (p) { return p.id; }).slice(0, 10);
     DR = { ids: ids, i: 0, step: 0, from: from || "", reveal: {}, autoPlayed: -1, final: false };
@@ -828,13 +852,14 @@
     if (!DR || (arg && DR.ids.indexOf(arg) < 0)) startDrill(arg, DR && DR.from);
     if (!DR.ids.length) return top("집중 암기") + '<div class="empty"><b>못 외운 문장이 없어요</b>복습에서 "몰라요"를 누른 문장이 여기에 모여요.<br>문장 카드의 "외우기" 버튼으로 아무 문장이나 연습할 수도 있어요.</div>';
     if (DR.i >= DR.ids.length) {
-      var n = DR.ids.length; DR = null;
+      var n = DR.ids.length; DR = null; S.drl = null; save();
       return top("집중 암기") + '<div class="flash"><p class="big-emoji" aria-hidden="true">💪</p><p class="q">' + n + '문장 집중 암기 완료</p><p class="muted">잠들기 전에 "못 외운 문장"을 틀어 두면 한 번 더 굳어져요.</p></div>' +
         '<div class="btns"><button class="btn" data-act="listenfrom" data-v="weak" data-mode="sleep">못 외운 문장 잠잘 때 듣기</button><button class="btn gray" data-go="home">홈으로</button></div>';
     }
     var p = BY_ID[DR.ids[DR.i]], st = DR.step, pt = patternOf(p.en);
     var dots = STEP_NAMES.map(function (nm, i) { return '<i class="' + (i < st ? "on" : i === st ? "cur" : "") + '"></i>'; }).join("");
-    var head = top("집중 암기" + (DR.ids.length > 1 ? " " + (DR.i + 1) + " / " + DR.ids.length : "")) +
+    var head = topPause("집중 암기" + (DR.ids.length > 1 ? " " + (DR.i + 1) + " / " + DR.ids.length : ""), "pausedrill") +
+      (DR.resumed && DR.step === 0 ? '<p class="resume-note">지난번 멈춘 곳부터 이어서 해요 · ' + DR.i + "개 했어요</p>" : "") +
       '<div class="steps"><div class="stepdots">' + dots + "</div><span>" + (st + 1) + ". " + STEP_NAMES[st] + "</span></div>";
     var body = "", foot = "";
     if (st === 0) {
@@ -963,7 +988,7 @@
         '<ul class="g-list"><li><b>평소에 틀어두기</b> (추천): 영업 대화를 영어로만 듣고, 바로 뜻과 함께 한 번 더</li><li><b>운전·이동</b>: 여러 나라 억양으로, 손 안 대고</li><li><b>잠잘 때</b>: 작고 느리게, 타이머로 자동 종료</li><li><b>한→영 퀴즈</b>: 뜻을 듣고 3초 안에 영어 떠올리기</li></ul>' +
         '<p class="muted">홈 화면 맨 위 🎧 버튼 하나면 바로 시작돼요.</p>' },
       { ic: "💬", t: "문장과 대화", b: "<p><b>상황별 문장</b> " + ALL.length + "개, <b>상황 대화</b> " + DLG.length + "개가 있어요.</p>" +
-        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li><b>🧩 뜻 풀이</b>는 문장을 덩어리로 나눠 왜 그런 뜻인지 보여줘요. 복습 정답 화면에 항상 나와요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li></ul>" },
+        '<ul class="g-list"><li><span class=\"pri p1\">필수 ★★★</span> 가 꼭 외울 <b>주요 표현 ' + must + "개</b>예요. 홈의 <b>주요 표현 점검</b>에서 못 외운 것만 골라 볼 수 있어요.</li><li><span class=\"pri p2\">중요 ★★</span> 는 들으면 알아듣는 정도면 충분해요</li><li><b>🧩 뜻 풀이</b>는 문장을 덩어리로 나눠 왜 그런 뜻인지 보여줘요. 복습 정답 화면에 항상 나와요</li><li>모르는 <b>영어 단어를 누르면 뜻과 발음</b>이 나와요. <b>🔁 무한 반복</b>은 멈출 때까지 한 문장을 계속 들려줘요</li><li>문장을 누르면 소리가 나와요. ☆로 즐겨찾기, \"외우기\"로 바로 집중 암기</li><li>대화는 실제 상황을 두 사람 목소리로 들려줘요</li><li>공부하다 언제든 오른쪽 위 <b>그만하기</b>를 누르면 저장돼요. 홈에서 <b>이어서</b>를 누르면 멈춘 곳부터 해요</li></ul>" },
       { ic: "📱", t: "행사 당일엔 현장 카드", b: "<p>말이 안 나오면 <b>현장 카드</b>를 누르세요. 큰 글씨로 화면에 뜨고 소리도 같이 나와요. 휴대폰을 상대에게 보여주면 돼요.</p>" +
         '<div class="g-demo card">' + gBtn("", "Could you speak a little more slowly, please?", "조금만 천천히 말씀해 주시겠어요?") + "</div>" +
         '<p class="muted">못 알아들었을 때, VIP 모시기, 부사장님 의전, 이동, 긴급 상황별로 모아 뒀어요.</p>' },
@@ -1138,6 +1163,13 @@
       case "play": playOne(id); break;
       case "loop": loopOne(id); break;
       case "bk": BK_OPEN[id] = !BK_OPEN[id]; render(); break;
+      case "pauserev":
+        stopAll(); saveRev(); log("복습", "", "그만하기", R ? R.done + "/" + R.total : "");
+        toast(R && R.queue.length ? "여기까지 저장했어요. 홈에서 이어서 할 수 있어요" : "저장했어요"); R = null; go("home"); break;
+      case "pausedrill":
+        stopAll();
+        if (DR && DR.from === "review") { DR = null; saveRev(); R = null; toast("여기까지 저장했어요. 홈에서 이어서 할 수 있어요"); go("home"); break; }
+        saveDrill(); DR = null; toast("여기까지 저장했어요. 홈에서 이어서 할 수 있어요"); go("home"); break;
       case "slow": playOne(id, "sl"); break;
       case "play3": playOne(id, "triple"); break;
       case "say": sayText(b.dataset.t, 0.85); break;
@@ -1148,11 +1180,11 @@
       case "reveal": R.shown = true; render(); playOne(R.queue[0], S.cards[R.queue[0]] ? "en" : "triple"); break;
       case "grade":
         var g = +b.dataset.g, cur = R.queue.shift();
-        grade(cur, g); R.shown = false; stopAll();
+        grade(cur, g); R.shown = false; R.resumed = false; stopAll();
         if (g === 0) { // 몰라요: 4문장 뒤에 다시 나오고, 지금 바로 집중 암기
           R.queue.splice(Math.min(4, R.queue.length), 0, cur); R.total = Math.max(R.total, R.done + R.queue.length);
-          startDrill(cur, "review"); lastRoute = "drill"; location.hash = "drill/" + cur;
-        } else { R.done++; render(); }
+          saveRev(); startDrill(cur, "review"); lastRoute = "drill"; location.hash = "drill/" + cur;
+        } else { R.done++; saveRev(); render(); }
         break;
       case "dnext": DR.step++; DR.reveal = {}; stopAll(); render(); break;
       case "dback": DR.step = Math.max(0, DR.step - 1); DR.reveal = {}; render(); break;
@@ -1165,7 +1197,7 @@
         else S.cards[did] = { box: 1, due: dayNum() + 1, seen: 1, ok: 0, ng: 0, last: dayNum(), u: Date.now() };
         dToday().drills++; save(); syncSoon(); log("집중 암기", did, "외웠어요");
         if (DR.from === "review") { DR = null; lastRoute = "review"; location.hash = "review"; break; }
-        DR.i++; DR.step = 0; DR.final = false; DR.reveal = {}; render();
+        DR.i++; DR.step = 0; DR.final = false; DR.reveal = {}; DR.resumed = false; saveDrill(); render();
         break;
       case "ltoggle": if (L.on) { listenPause(); render(); } else listenStart(); break;
       case "lprev": listenJump(-1); break;
