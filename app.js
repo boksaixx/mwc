@@ -142,6 +142,16 @@
   /* ================= 간격 반복 ================= */
   var INTERVAL = [0, 1, 2, 4, 7, 14];
   function isLearned(id) { var c = S.cards[id]; return c && c.box >= 3; }
+  /* 진도: 외움(3단계) = 복습에서 "알아요" 3번. 그 전 1·2단계도 진도율에 조금씩 반영해요 */
+  function stepOf(id) { var c = S.cards[id]; return c ? Math.min(3, c.box) : 0; }
+  function progOf(list) {
+    var done = 0, ing = 0, pts = 0;
+    list.forEach(function (p) { var s = stepOf(p.id), c = S.cards[p.id]; pts += s; if (s >= 3) done++; else if (c) ing++; });
+    var n = list.length || 1;
+    return { done: done, ing: ing, left: list.length - done, pct: Math.round(pts / (3 * n) * 100), dw: done / n * 100, iw: (pts - 3 * done) / (3 * n) * 100 };
+  }
+  function dayWord(n) { return n <= 0 ? "오늘" : n === 1 ? "내일" : n === 2 ? "이틀 뒤" : n + "일 뒤"; }
+  function progBar(g) { return '<div class="bar two"><i style="width:' + g.dw.toFixed(1) + '%"></i><i class="ing" style="width:' + g.iw.toFixed(1) + '%"></i></div>'; }
   function isWeak(id) { var c = S.cards[id]; return c && c.ng > 0 && c.box <= 1; }
   function weakList() { return ALL.filter(function (p) { return isWeak(p.id); }); }
   function dueList() { var n = dayNum(); return ALL.filter(function (p) { var c = S.cards[p.id]; return c && c.due <= n; }); }
@@ -607,7 +617,7 @@
   function stars(n) { return n === 1 ? "★★★" : n === 2 ? "★★" : "★"; }
   var PRI_NAME = { 1: "필수", 2: "중요", 3: "참고" };
   function priBadge(n) { return '<span class="pri p' + n + '">' + PRI_NAME[n] + " " + stars(n) + "</span>"; }
-  function toast(msg) { var el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200); }
+  function toast(msg) { Array.prototype.forEach.call(document.querySelectorAll(".toast"), function (t) { t.remove(); }); var el = document.createElement("div"); el.className = "toast"; el.textContent = msg; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200); }
   function go(h) { if (location.hash === "#" + h) render(); else location.hash = h; }
   function topPause(title, act) { return '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h1>' + esc(title) + '</h1><button class="pausebtn" data-act="' + act + '">그만하기</button></div>'; }
   function top(title) { return '<div class="top"><button class="back" data-act="back" aria-label="뒤로">‹</button><h1>' + esc(title) + "</h1></div>"; }
@@ -644,8 +654,7 @@
     var due = dueList().length, nl = Math.min(newLeftToday(), newList().length), todo = due + nl;
     var weak = weakList().length;
     var mustAll = ALL.filter(function (p) { return p.pri === 1; });
-    var mustLearned = mustAll.filter(function (p) { return isLearned(p.id); }).length;
-    var pct = Math.round(mustLearned / mustAll.length * 100);
+    var mg = progOf(mustAll), mustLearned = mg.done, pct = mg.pct;
     var lmin = Math.round(d.listenSec / 60);
     var rv = revLeft(), dl = drillLeft();
     var goals =
@@ -660,8 +669,8 @@
       '<div class="card goals"><h2>오늘의 목표</h2>' + goals + "</div>" +
       '<button class="card stage" data-go="plan"><span class="stage-top"><span class="pill">' + (st.idx + 1) + "/" + DATA.plan.length + "단계</span><b>" + esc(st.title) + '</b><span class="chev">›</span></span>' +
       '<span class="muted small">' + esc(st.goal) + (st.idx < DATA.plan.length - 1 ? " · " + mmdd(st.until) + "까지" : "") + "</span></button>" +
-      '<button class="card must-card" data-go="must"><div class="dday"><div><h2>필수 문장 마스터 <span class="chev">›</span></h2><span class="muted small">★★★ ' + mustAll.length + "개 중 " + mustLearned + "개 외움</span></div>" +
-      '<span class="num">' + pct + '%</span></div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
+      '<button class="card must-card" data-go="must"><div class="dday"><div><h2>필수 문장 마스터 <span class="chev">›</span></h2><span class="muted small">★★★ ' + mustAll.length + "개 · 외움 " + mustLearned + " · 익히는 중 " + mg.ing + "</span></div>" +
+      '<span class="num">' + pct + '%</span></div>' + progBar(mg) +
       '<div class="stats"><div><b>' + ALL.filter(function (p) { return isLearned(p.id); }).length + '</b><span>외운 문장</span></div><div><b>' + d.reviews + '</b><span>오늘 복습</span></div><div><b>' + lmin + '분</b><span>오늘 듣기</span></div></div></button>' +
       '</section><div class="menu">' +
       '<button class="row" data-act="listenfrom" data-v="mix" data-mode="immerse"><span class="ic">🎧</span><span class="tx"><b>평소에 틀어두기</b><span>영업 현장 대화와 고객이 자주 하는 말. 일하면서 배경처럼</span></span><span class="chev">›</span></button>' +
@@ -712,7 +721,7 @@
   }
   function phraseCard(p) {
     var pt = patternOf(p.en);
-    return '<div class="phrase"><span class="stars" aria-label="중요도">' + priBadge(p.pri) + (isLearned(p.id) ? ' <span class="pill good">외움</span>' : isWeak(p.id) ? ' <span class="pill warn">집중</span>' : "") + "</span>" +
+    return '<div class="phrase"><span class="stars" aria-label="중요도">' + priBadge(p.pri) + (isLearned(p.id) ? ' <span class="pill good">외움</span>' : stepOf(p.id) && !isWeak(p.id) ? ' <span class="pill">익히는 중 ' + stepOf(p.id) + "/3</span>" : isWeak(p.id) ? ' <span class="pill warn">집중</span>' : "") + "</span>" +
       '<div class="en">' + wordify(p.en) + '</div><div class="ko">' + esc(p.ko) + '</div><div class="pr">' + esc(p.pr) + "</div>" +
       (p.note ? '<div class="note">' + esc(p.note) + "</div>" : "") +
       (pt ? '<div class="hook"><b>' + esc(pt[1]) + "</b> = " + esc(pt[2]) + "</div>" : "") +
@@ -742,8 +751,7 @@
   function mustIds(onlyTodo) { return ALL.filter(function (p) { return p.pri === 1 && (!onlyTodo || !isLearned(p.id)); }).map(function (p) { return p.id; }); }
   function viewMust() {
     var all = ALL.filter(function (p) { return p.pri === 1; });
-    var done = all.filter(function (p) { return isLearned(p.id); }).length, left = all.length - done;
-    var pct = Math.round(done / all.length * 100);
+    var g = progOf(all), done = g.done, left = g.left, pct = g.pct;
     var list = all.filter(function (p) { return M.f === "all" || (M.f === "done" ? isLearned(p.id) : !isLearned(p.id)); });
     var body = DATA.categories.map(function (c) {
       var ps = list.filter(function (p) { return p.cat === c.id; });
@@ -751,14 +759,14 @@
       var tot = all.filter(function (p) { return p.cat === c.id; }), tl = tot.filter(function (p) { return isLearned(p.id); }).length;
       return '<div class="mgroup"><div class="mg-head"><b>' + esc(c.name) + '</b><span class="pill' + (tl === tot.length ? " good" : "") + '">' + tl + "/" + tot.length + "</span></div>" +
         ps.map(function (p) {
-          var open = !M.hide || M.open[p.id], lv = isLearned(p.id);
-          return '<button class="mrow' + (lv ? " ok" : "") + '" data-act="mtap" data-id="' + p.id + '"><span class="m-dot" aria-hidden="true">' + (lv ? "✓" : "") + '</span><span class="m-tx"><b>' + esc(p.ko) + "</b>" +
+          var open = !M.hide || M.open[p.id], lv = isLearned(p.id), sp = stepOf(p.id);
+          return '<button class="mrow' + (lv ? " ok" : sp ? " part" : "") + '" data-act="mtap" data-id="' + p.id + '"><span class="m-dot" aria-hidden="true">' + (lv ? "✓" : sp ? sp + "/3" : "") + '</span><span class="m-tx"><b>' + esc(p.ko) + "</b>" +
             (open ? '<span class="m-en">' + wordify(p.en) + '</span><span class="m-pr">' + esc(p.pr) + "</span>" : '<span class="m-hid">눌러서 영어 확인</span>') + "</span></button>";
         }).join("") + "</div>";
     }).join("");
     return top("주요 표현 점검") +
-      '<div class="card"><div class="dday"><div><h2>필수 ' + all.length + "개</h2><span class=\"muted small\">" + done + "개 외움 · " + left + "개 남음</span></div><span class=\"num\">" + pct + '%</span></div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
-      '<p class="muted small" style="margin:10px 0 0">이 목록이 출장 전에 꼭 외울 전부예요. 한국어를 보고 영어가 바로 떠오르면 외운 거예요. 복습에서 "알아요"를 여러 번 누르면 ✓가 붙어요.</p>' +
+      '<div class="card"><div class="dday"><div><h2>필수 ' + all.length + "개</h2><span class=\"muted small\">" + done + "개 외움 · " + g.ing + "개 익히는 중</span></div><span class=\"num\">" + pct + '%</span></div>' + progBar(g) +
+      '<p class="muted small" style="margin:10px 0 0">이 목록이 출장 전에 꼭 외울 전부예요. 한국어를 보고 영어가 바로 떠오르면 외운 거예요. 오래 기억하도록 복습에서 <b>"알아요"를 3번</b>(오늘 → 내일 → 이틀 뒤) 받으면 ✓ 외움이 돼요. <b>1/3, 2/3</b>은 익히는 중이고, 진도율에도 조금씩 반영돼요.</p>' +
       '<div class="btns" style="margin-top:12px">' + (left ? '<button class="btn" data-act="mustreview">못 외운 필수 ' + left + "개 점검 시작</button>" : '<button class="btn" data-act="mustreview">필수 전체 다시 점검</button>') +
       '<button class="btn soft" data-act="listenfrom" data-v="must">▶ 필수만 틀어놓기</button></div></div>' +
       '<div class="seg">' + [["todo", "못 외움 " + left], ["done", "외움 " + done], ["all", "전체 " + all.length]].map(function (x) { return '<button class="' + (M.f === x[0] ? "on" : "") + '" data-act="mustf" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>" +
@@ -814,7 +822,7 @@
         '<div class="btns"><button class="btn" data-act="listenfrom" data-v="today">방금 문장 틀어놓고 듣기</button>' + (weakList().length ? '<button class="btn soft" data-go="drill">못 외운 문장 집중 암기</button>' : "") + '<button class="btn gray" data-go="home">홈으로</button></div>';
     }
     var p = BY_ID[R.queue[0]], c = S.cards[p.id];
-    var label = !c ? "새 문장" : c.box === 0 ? "다시 보기" : "복습";
+    var label = !c ? "새 문장" : c.box === 0 ? "다시 보기" : c.box < 3 ? "복습 · 외움 " + c.box + "/3" : "복습 · 외움 ✓";
     var head = topPause((R.title ? R.title + " " : R.extra ? "추가 연습 " : "오늘 복습 ") + (R.done + 1) + " / " + R.total, "pauserev") + '<div class="bar wide"><i style="width:' + Math.round(R.done / R.total * 100) + '%"></i></div>' +
       (R.resumed ? '<p class="resume-note">지난번 멈춘 곳부터 이어서 해요 · ' + R.done + "개 했어요</p>" : "");
     var pt = patternOf(p.en);
@@ -889,7 +897,7 @@
     } else {
       body = DR.final ? '<div class="flash"><p class="muted" style="margin:0">' + esc(p.ko) + '</p><p class="a">' + wordify(p.en) + '</p><p class="pr">' + esc(p.pr) + "</p></div>"
         : '<div class="flash"><span class="tag">마지막 확인</span><p class="q">' + esc(p.ko) + '</p><p class="hint">영어 문장 전체를 속으로 말해 보세요</p></div>';
-      foot = DR.final ? '<div class="btns two"><button class="btn grade bad" data-act="dagain">아직이요<small>처음부터 한 번 더</small></button><button class="btn grade ok" data-act="ddone">외웠어요<small>내일 확인</small></button></div>'
+      foot = DR.final ? '<div class="btns two"><button class="btn grade bad" data-act="dagain">아직이요<small>처음부터 한 번 더</small></button><button class="btn grade ok" data-act="ddone">익혔어요<small>내일 복습에서 확인</small></button></div>'
         : '<button class="btn" data-act="dfinal">정답 보기</button>';
     }
     return head + body + '<div class="dock"><div>' + foot + "</div></div>";
@@ -1180,7 +1188,9 @@
       case "reveal": R.shown = true; render(); playOne(R.queue[0], S.cards[R.queue[0]] ? "en" : "triple"); break;
       case "grade":
         var g = +b.dataset.g, cur = R.queue.shift();
+        var before = stepOf(cur);
         grade(cur, g); R.shown = false; R.resumed = false; stopAll();
+        if (g === 2) { var af = stepOf(cur); toast(af >= 3 && before < 3 ? "🎉 외웠어요! 진도율에 반영됐어요" : af < 3 ? "좋아요 · 외움 " + af + "/3 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 한 번 더 확인" : "외움 유지 · " + dayWord(INTERVAL[S.cards[cur].box]) + " 확인"); }
         if (g === 0) { // 몰라요: 4문장 뒤에 다시 나오고, 지금 바로 집중 암기
           R.queue.splice(Math.min(4, R.queue.length), 0, cur); R.total = Math.max(R.total, R.done + R.queue.length);
           saveRev(); startDrill(cur, "review"); lastRoute = "drill"; location.hash = "drill/" + cur;
@@ -1195,7 +1205,7 @@
         var did = DR.ids[DR.i], c = S.cards[did];
         if (c) { c.box = Math.max(1, c.box); c.due = Math.max(c.due, dayNum() + (DR.from === "review" ? 0 : 1)); c.last = dayNum(); c.u = Date.now(); }
         else S.cards[did] = { box: 1, due: dayNum() + 1, seen: 1, ok: 0, ng: 0, last: dayNum(), u: Date.now() };
-        dToday().drills++; save(); syncSoon(); log("집중 암기", did, "외웠어요");
+        dToday().drills++; save(); syncSoon(); log("집중 암기", did, "외웠어요"); toast("외움 " + stepOf(did) + "/3 · 복습에서 \"알아요\"를 받으면 올라가요");
         if (DR.from === "review") { DR = null; lastRoute = "review"; location.hash = "review"; break; }
         DR.i++; DR.step = 0; DR.final = false; DR.reveal = {}; DR.resumed = false; saveDrill(); render();
         break;
