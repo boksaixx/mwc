@@ -456,8 +456,8 @@ a.btn { display: flex; align-items: center; justify-content: center; text-decora
 .sync-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .upd { display: flex; flex-direction: column; gap: 12px; border: 2px solid var(--warn); }
 /* 단어 뜻 */
-.w { cursor: pointer; border-radius: 4px; text-decoration: underline dotted var(--faint); text-decoration-thickness: 1px; text-underline-offset: 4px; -webkit-tap-highlight-color: transparent; }
-.w:hover, .w.on { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.gw { cursor: pointer; border-radius: 4px; text-decoration: underline dotted var(--faint); text-decoration-thickness: 1px; text-underline-offset: 4px; -webkit-tap-highlight-color: transparent; }
+.gw:hover, .gw.on { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
 .wpop { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
 .wp-in { pointer-events: auto; width: 100%; max-width: 520px; background: var(--card); color: var(--fg); border-radius: 20px; padding: 18px 18px 14px; box-shadow: 0 -4px 30px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 6px; animation: wpup .18s ease-out; }
 @keyframes wpup { from { transform: translateY(20px); opacity: 0; } }

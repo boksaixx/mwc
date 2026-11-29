@@ -558,7 +558,7 @@
   function wordify(text) {
     return String(text).split(WORD_RE).map(function (part, i) {
       if (i % 2 === 0) return esc(part);
-      return glossOf(part) ? '<span class="w" data-w="' + esc(part) + '">' + esc(part) + "</span>" : esc(part);
+      return glossOf(part) ? '<span class="gw" data-w="' + esc(part) + '">' + esc(part) + "</span>" : esc(part);
     }).join("");
   }
   function showWord(el) {
@@ -577,7 +577,7 @@
   function speakWord(w) { stopAll(); tts(w.replace(/-$/, ""), "en", 0.8); }
   function closeWord() {
     var p = document.getElementById("wpop"); if (p) p.remove();
-    var on = document.querySelectorAll(".w.on"); for (var i = 0; i < on.length; i++) on[i].classList.remove("on");
+    var on = document.querySelectorAll(".gw.on"); for (var i = 0; i < on.length; i++) on[i].classList.remove("on");
   }
   document.addEventListener("click", function (e) {
     var t = e.target;
@@ -586,7 +586,7 @@
       if (sb) speakWord(sb.dataset.wsay); else if (t.closest("[data-wclose]")) closeWord();
       e.stopPropagation(); e.preventDefault(); return;
     }
-    var w = t.closest && t.closest(".w");
+    var w = t.closest && t.closest(".gw");
     if (w && !w.closest(".show")) { e.stopPropagation(); e.preventDefault(); showWord(w); return; }
     closeWord();
   }, true);
