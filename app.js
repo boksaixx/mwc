@@ -333,7 +333,7 @@
     return tts(st.text, st.lang, (st.rate || 1) * (st.speed || 1));
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-  function stopAll() { token++; try { AU.pause(); } catch (e) {} if (synth) synth.cancel(); if (LOOP) { LOOP = null; loopUI(); if (!L.on) keepAwake(false); } }
+  function stopAll() { token++; if (ST) { var u = ST.url; ST = null; setTimeout(function () { try { URL.revokeObjectURL(u); } catch (e) {} }, 1000); } try { AU.pause(); } catch (e) {} if (synth) synth.cancel(); if (LOOP) { LOOP = null; loopUI(); if (!L.on) keepAwake(false); } }
   function clipOf(id, kind) { return MAN && MAN.phr[id] ? MAN.phr[id][kind] : null; }
   function stepFor(id, kind, speed) {
     var p = BY_ID[id];
@@ -483,6 +483,128 @@
     if (!L.list.length) L.list = srcItems(L.src);
     if (!L.list.length) { toast("재생할 문장이 없어요"); return; }
     if (L.idx >= L.list.length) L.idx = 0;
+    if (canStream()) return streamStart();
+    listenStartOld();
+  }
+  /* 끊김 없는 듣기: 문장·뜻·쉬는 시간 소리를 한 줄로 이어 붙여 한 번에 틀어요.
+     소리가 한 번도 멈추지 않아서 화면을 끄거나 다른 앱을 써도 휴대폰이 재생을 멈추지 않아요. */
+  var ST = null, STREAM_OK = true, BUF = {}, BUF_KEYS = [];
+  function canStream() {
+    try { return !!(STREAM_OK && MAN && window.MediaSource && MediaSource.isTypeSupported("audio/mpeg")); } catch (e) { return false; }
+  }
+  function getBuf(file) {
+    if (BUF[file]) return Promise.resolve(BUF[file]);
+    return fetch("audio/" + file).then(function (r) { if (!r.ok) throw new Error("fetch " + file); return r.arrayBuffer(); }).then(function (ab) {
+      BUF[file] = ab; BUF_KEYS.push(file); if (BUF_KEYS.length > 400) delete BUF[BUF_KEYS.shift()];
+      return ab;
+    });
+  }
+  function silFile(g) { var s = SIL.reduce(function (a, b) { return Math.abs(b - g) < Math.abs(a - g) ? b : a; }); return "silence-" + s + ".mp3"; }
+  function stEnd() { var b = ST && ST.sb && ST.sb.buffered; return b && b.length ? b.end(b.length - 1) : 0; }
+  function sbDo(fn) {
+    return new Promise(function (res, rej) {
+      var sb = ST.sb;
+      function ok() { sb.removeEventListener("error", bad); res(); }
+      function bad() { sb.removeEventListener("updateend", ok); rej(new Error("sourcebuffer")); }
+      sb.addEventListener("updateend", ok, { once: true }); sb.addEventListener("error", bad, { once: true });
+      try { fn(sb); } catch (e) { sb.removeEventListener("updateend", ok); sb.removeEventListener("error", bad); rej(e); }
+    });
+  }
+  function streamStart() {
+    stopAll();
+    var my = token, mode = S.settings.mode, m = MODES[mode];
+    L.on = true; L.count = 0; L.startedAt = Date.now();
+    L.endAt = L.timer ? Date.now() + L.timer * 60000 : 0;
+    keepAwake(mode !== "sleep");
+    setMediaHandlers();
+    var ms = new MediaSource();
+    ST = { ms: ms, sb: null, segs: [], cur: -1, t: 0, feedIdx: L.idx, list: L.list, busy: false, my: my, empty: 0, played: false, vol: m.vol == null ? 1 : m.vol, url: URL.createObjectURL(ms) };
+    AU.onended = null; AU.onerror = null;
+    AU.src = ST.url; AU.volume = ST.vol; AU.playbackRate = S.settings.speed * (m.speed || 1);
+    ms.addEventListener("sourceopen", function () {
+      if (!ST || my !== token) return;
+      try { ST.sb = ms.addSourceBuffer("audio/mpeg"); ST.sb.mode = "sequence"; } catch (e) { streamFail(my, e); return; }
+      streamFeed(my);
+    }, { once: true });
+    var pr = AU.play(); if (pr && pr.catch) pr.catch(function (e) { if (my === token && ST) streamFail(my, e); });
+    L.phase = ""; updateMedia(itemText(L.list[L.idx]));
+    render();
+  }
+  function streamFeed(my) {
+    if (!ST || ST.busy || my !== token || !ST.sb) return;
+    if (stEnd() - AU.currentTime > 90) return; // 1분 반 정도 앞까지만 미리 붙여요
+    ST.busy = true;
+    var list = ST.list, idx = ST.feedIdx, it = list[idx];
+    var steps = stepsFor(it, S.settings.mode).map(function (st) {
+      return st.gap ? { file: silFile(st.gap) } : st.file ? { file: st.file, rate: st.speed || 1, label: st.label } : null;
+    }).filter(Boolean);
+    if (!steps.some(function (x) { return x.label; })) steps = [];
+    Promise.all(steps.map(function (x) { return getBuf(x.file); })).then(function (bufs) {
+      if (!ST || my !== token) return;
+      var pr = Promise.resolve();
+      var ct = AU.currentTime, b = ST.sb.buffered;
+      if (ct > 240 && b.length && b.start(0) < ct - 150) pr = sbDo(function (sb) { sb.remove(0, ct - 90); }); // 들은 부분은 지워서 메모리 아끼기
+      bufs.forEach(function (ab, k) {
+        pr = pr.then(function () {
+          if (!ST || my !== token) return;
+          return sbDo(function (sb) { sb.appendBuffer(ab); }).then(function () {
+            if (!ST) return;
+            var t1 = stEnd();
+            ST.segs.push({ t0: ST.t, t1: t1, idx: idx, list: list, item: it, label: steps[k].label, rate: steps[k].rate, first: k === 0 });
+            ST.t = t1;
+          });
+        });
+      });
+      return pr;
+    }).then(function () {
+      if (!ST || my !== token) return;
+      ST.empty = steps.length ? 0 : ST.empty + 1;
+      if (ST.empty > list.length) throw new Error("no audio");
+      ST.feedIdx = idx + 1;
+      if (ST.feedIdx >= list.length) { ST.feedIdx = 0; if (L.shuffle) ST.list = shuffle(list.slice()); }
+      ST.busy = false;
+      if (ST.segs.length > 400) { var cut = ST.segs.length - 200; ST.segs = ST.segs.slice(cut); ST.cur = Math.max(-1, ST.cur - cut); }
+      setTimeout(function () { streamFeed(my); }, 0);
+    }).catch(function (e) { if (ST) ST.busy = false; streamFail(my, e); });
+  }
+  function streamTick() {
+    if (!ST || !L.on) return;
+    var t = AU.currentTime, segs = ST.segs, i = Math.max(0, ST.cur);
+    while (i < segs.length - 1 && t >= segs[i].t1) i++;
+    var sg = segs[i];
+    if (sg && i !== ST.cur) {
+      ST.cur = i;
+      if (sg.rate && Math.abs(AU.playbackRate - sg.rate) > 0.001) AU.playbackRate = sg.rate;
+      if (sg.label) L.phase = sg.label;
+      if (sg.first) {
+        if (L.list !== sg.list) L.list = sg.list;
+        if (ST.played) L.count++;
+        ST.played = true; L.idx = sg.idx;
+        updateMedia(itemText(sg.item));
+        S.lpos = { src: L.src, idx: L.idx }; save(); // 다음에 열어도 듣던 곳부터
+      }
+      listenPaint();
+    }
+    if (L.endAt) {
+      var left = L.endAt - Date.now();
+      if (left <= 0) { listenPause(); render(); return; }
+      AU.volume = left < 60000 ? ST.vol * Math.max(0.15, left / 60000) : ST.vol; // 마지막 1분은 점점 작게
+    }
+    streamFeed(ST.my);
+  }
+  function streamFail(my, e) {
+    if (my !== token) return;
+    try { console.warn("stream fallback", e); } catch (x) {}
+    STREAM_OK = false; // 이 기기에서 안 되면 예전 방식으로
+    L.on = false; stopAll(); listenStartOld();
+  }
+  AU.addEventListener("timeupdate", streamTick);
+  AU.addEventListener("playing", function () { if (ST) ST.playing = true; });
+  AU.addEventListener("pause", function () {
+    // 전화가 오는 등 휴대폰이 소리를 멈춘 경우: 멈춘 곳을 저장해 두고, 재생 버튼(잠금 화면 포함)으로 이어서
+    if (ST && ST.playing && L.on && AU.paused) { listenPause(); render(); }
+  });
+  function listenStartOld() {
     stopAll();
     var my = token, mode = S.settings.mode, m = MODES[mode];
     L.on = true; L.count = 0; L.startedAt = Date.now();
